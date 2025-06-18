@@ -130,3 +130,6 @@ SPA構成を取り、ドメイン駆動で実装してください。
   - authorized_userというcookieが付与されていて、かつサーバ側でも有効と判断できた場合、Hello {ID}. というように表示してください。
   - それ以外の場合、Authentication Requiredと表示してください。
   - BackでHomeへ戻れるようにリンクを設けておいてください。
+
+## Memories
+- 常にbuildが通るかチェックまでしてください。

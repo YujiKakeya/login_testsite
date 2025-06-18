@@ -106,6 +106,7 @@ export default function RegisterPassword() {
             fullWidth
             label="Password"
             type="password"
+            autoComplete="new-password"
             value={formData.password}
             onChange={handleInputChange('password')}
             margin="normal"

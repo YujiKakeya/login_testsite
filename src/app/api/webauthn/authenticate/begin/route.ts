@@ -1,11 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { generateAuthenticationOptions } from '@simplewebauthn/server';
 import { storage } from '@/lib/storage';
-import { webAuthnConfig } from '@/lib/webauthn-config';
+import { generateRandomChallenge, createCredentialRequestOptions } from '@/lib/webauthn-utils';
 
 export async function POST(request: NextRequest) {
   try {
-    const { userId } = await request.json();
+    const { userId, immediate } = await request.json();
 
     if (!userId) {
       return NextResponse.json(
@@ -14,6 +13,32 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // For immediate mediation, allow without specific user validation
+    if (immediate) {
+      // Generate challenge for immediate mediation
+      const challenge = generateRandomChallenge();
+      
+      // Generate unique session ID for this immediate mediation attempt
+      const immediateSessionId = `immediate-${Math.random().toString(36).substring(2)}-${Date.now()}`;
+      
+      // Create simple credential request options without user-specific restrictions
+      const options = {
+        challenge: Buffer.from(challenge, 'base64url'),
+        rpId: 'localhost',
+        userVerification: 'preferred' as const,
+        timeout: 60000,
+        allowCredentials: [], // Empty for immediate mediation
+        // Include session ID for client to send back
+        immediateSessionId
+      };
+
+      // Store challenge with unique session ID
+      storage.setChallenge(immediateSessionId, challenge);
+      
+      return NextResponse.json(options);
+    }
+
+    // Regular authentication flow
     // Check if user exists
     const user = storage.getUser(userId);
     if (!user) {
@@ -31,27 +56,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Build allowCredentials for this specific user
-    const allowCredentials: {
-      id: string;
-      transports?: ('ble' | 'hybrid' | 'internal' | 'nfc' | 'usb')[];
-    }[] = [];
+    // Generate challenge
+    const challenge = generateRandomChallenge();
 
-    for (const passkey of user.passkeys) {
-      allowCredentials.push({
-        id: passkey.credentialID,
-        transports: ['hybrid', 'usb', 'ble', 'nfc', 'internal'] as ('ble' | 'hybrid' | 'internal' | 'nfc' | 'usb')[],
-      });
-    }
-
-    const options = await generateAuthenticationOptions({
-      rpID: webAuthnConfig.rpID,
-      userVerification: 'preferred',
-      allowCredentials: allowCredentials.length > 0 ? allowCredentials : undefined,
-    });
+    // Create credential request options
+    const options = createCredentialRequestOptions(challenge, user.passkeys);
 
     // Store challenge temporarily
-    storage.setChallenge('auth', options.challenge);
+    storage.setChallenge('auth', challenge);
 
     return NextResponse.json(options);
   } catch (error) {

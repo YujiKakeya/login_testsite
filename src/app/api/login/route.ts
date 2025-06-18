@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { storage } from '@/lib/storage';
 import { verifyPassword } from '@/lib/auth';
+import { getSessionTimeoutMs } from '@/lib/session-config';
 
 export async function POST(request: NextRequest) {
   try {
@@ -33,9 +34,10 @@ export async function POST(request: NextRequest) {
     // Create session
     const sessionId = storage.createSession(id);
 
-    // Set cookie with 30-second expiration
+    // Set cookie with configured session timeout
+    const timeoutMs = getSessionTimeoutMs();
     const expires = new Date();
-    expires.setSeconds(expires.getSeconds() + 30);
+    expires.setTime(expires.getTime() + timeoutMs);
 
     const response = NextResponse.json(
       { message: 'Login successful', userId: id },
@@ -44,14 +46,14 @@ export async function POST(request: NextRequest) {
 
     response.cookies.set('authorized_user', id, {
       expires,
-      httpOnly: false, // Accessible via JavaScript as specified
-      secure: false, // Not required as specified
+      httpOnly: false,
+      secure: false,
       sameSite: 'lax',
     });
 
     response.cookies.set('session_id', sessionId, {
       expires,
-      httpOnly: false, // Disabled for test site to allow JS access
+      httpOnly: false,
       secure: false,
       sameSite: 'lax',
     });

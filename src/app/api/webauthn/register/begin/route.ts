@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { generateRegistrationOptions } from '@simplewebauthn/server';
 import { storage } from '@/lib/storage';
-import { webAuthnConfig } from '@/lib/webauthn-config';
+import { generateRandomChallenge, createCredentialCreationOptions } from '@/lib/webauthn-utils';
 
 export async function POST(request: NextRequest) {
   try {
@@ -16,30 +15,19 @@ export async function POST(request: NextRequest) {
 
     // Allow adding passkeys to existing users
     const existingUser = storage.getUser(userId);
-    console.log('Existing user check:', existingUser ? 'Found' : 'Not found');
 
-    // Build exclude credentials list if user already has passkeys
-    const excludeCredentials = existingUser?.passkeys?.map(passkey => ({
-      id: passkey.credentialID,
-      transports: (passkey.transports || ['hybrid', 'usb', 'ble', 'nfc', 'internal']) as ('ble' | 'hybrid' | 'internal' | 'nfc' | 'usb')[],
-    })) || [];
+    // Generate challenge
+    const challenge = generateRandomChallenge();
 
-    const options = await generateRegistrationOptions({
-      rpName: webAuthnConfig.rpName,
-      rpID: webAuthnConfig.rpID,
-      userID: new TextEncoder().encode(userId),
-      userName: userId,
-      userDisplayName: `User ${userId}`,
-      attestationType: 'none',
-      excludeCredentials,
-      authenticatorSelection: {
-        residentKey: 'preferred',
-        userVerification: 'preferred',
-      },
-    });
+    // Create credential creation options
+    const options = createCredentialCreationOptions(
+      userId, 
+      challenge, 
+      existingUser?.passkeys
+    );
 
     // Store challenge for verification
-    storage.setChallenge(userId, options.challenge);;
+    storage.setChallenge(userId, challenge);
 
     return NextResponse.json(options);
   } catch (error) {

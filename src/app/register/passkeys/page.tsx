@@ -14,7 +14,7 @@ import {
 import { ArrowBack, Fingerprint } from '@mui/icons-material';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { startRegistration } from '@simplewebauthn/browser';
+// Using native navigator.credentials API
 
 export default function RegisterPasskeys() {
   const [userId, setUserId] = useState('');
@@ -49,9 +49,38 @@ export default function RegisterPasskeys() {
       }
 
       const options = await optionsResponse.json();
+      console.dir(options, {depth: null});
 
-      // Step 2: Start WebAuthn registration
-      const attResp = await startRegistration(options);
+      // Convert Base64URL strings to ArrayBuffers for WebAuthn API
+      const processedOptions = {
+        ...options,
+        challenge: new Uint8Array(options.challenge.data || options.challenge),
+        user: {
+          ...options.user,
+          id: new Uint8Array(options.user.id.data || options.user.id)
+        },
+        excludeCredentials: options.excludeCredentials?.map((cred: { id: { data?: number[] } | number[]; type: string; transports?: string[] }) => ({
+          ...cred,
+          id: new Uint8Array(Array.isArray(cred.id) ? cred.id : (cred.id.data || []))
+        })) || []
+      };
+
+      // Step 2: Start WebAuthn registration using native API
+      const credential = await navigator.credentials.create({
+        publicKey: processedOptions
+      }) as PublicKeyCredential;
+
+      // Format the credential response for the server
+      const response = credential.response as AuthenticatorAttestationResponse;
+      const attestationResponse = {
+        id: credential.id,
+        rawId: Array.from(new Uint8Array(credential.rawId)),
+        response: {
+          clientDataJSON: Array.from(new Uint8Array(response.clientDataJSON)),
+          attestationObject: Array.from(new Uint8Array(response.attestationObject)),
+        },
+        type: credential.type,
+      };
 
       // Step 3: Verify registration with server
       const verificationResponse = await fetch('/api/webauthn/register/verify', {
@@ -61,7 +90,7 @@ export default function RegisterPasskeys() {
         },
         body: JSON.stringify({
           userId,
-          attestationResponse: attResp,
+          attestationResponse,
         }),
       });
 

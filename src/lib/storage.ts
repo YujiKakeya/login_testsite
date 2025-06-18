@@ -2,6 +2,7 @@
 // In production, use a proper database
 
 import { hashPassword } from './auth';
+import { getSessionTimeoutMs } from './session-config';
 
 export interface User {
   id: string;
@@ -56,7 +57,7 @@ export const storage = {
     const session: Session = {
       userId,
       createdAt: now,
-      expiresAt: now + 30000, // 30 seconds
+      expiresAt: now + getSessionTimeoutMs(),
     };
     sessions.set(sessionId, session);
     return sessionId;

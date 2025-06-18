@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Container, Typography, Card, CardContent, CardActions, Button, Box } from '@mui/material';
-import { Security, VpnKey, Login, Person, AdminPanelSettings, Group } from '@mui/icons-material';
+import { Security, VpnKey, Login, Person, AdminPanelSettings, Group, Password, Bolt } from '@mui/icons-material';
 import Link from 'next/link';
 import Cookies from 'js-cookie';
 
@@ -10,6 +10,15 @@ export default function Home() {
   const [cookieStatus, setCookieStatus] = useState<string>('NA');
   const [sessionId, setSessionId] = useState<string>('NA');
   const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
+  const [sessionTimeoutMs, setSessionTimeoutMs] = useState<number>(30000);
+
+  useEffect(() => {
+    // Fetch session configuration on component mount
+    fetch('/api/session-config')
+      .then(res => res.json())
+      .then(data => setSessionTimeoutMs(data.timeoutMs))
+      .catch(() => setSessionTimeoutMs(30000)); // fallback to default
+  }, []);
 
   useEffect(() => {
     const checkCookie = () => {
@@ -18,7 +27,6 @@ export default function Home() {
       
       setCookieStatus(authorizedUser ?? 'NA');
       setSessionId(sessionIdCookie ?? 'NA');
-      console.log(`authorized_user cookie: ${authorizedUser ?? 'NA'}`);
       
       // Calculate remaining time from cookie expiration
       if (authorizedUser) {
@@ -29,12 +37,12 @@ export default function Home() {
           
           if (authCookieEntry) {
             // Since we can't directly read cookie expiration from client-side,
-            // we'll estimate based on when the cookie was likely set (30 seconds ago)
+            // we'll estimate based on when the cookie was likely set
             // This is an approximation - in a real app you'd store creation time
             const cookieCreationTime = localStorage.getItem('cookie_creation_time');
             if (cookieCreationTime) {
               const createdAt = parseInt(cookieCreationTime);
-              const expiresAt = createdAt + 30000; // 30 seconds
+              const expiresAt = createdAt + sessionTimeoutMs;
               const remaining = Math.max(0, Math.floor((expiresAt - Date.now()) / 1000));
               setRemainingSeconds(remaining);
               
@@ -46,7 +54,7 @@ export default function Home() {
               // If no creation time stored, estimate it was just created
               const now = Date.now();
               localStorage.setItem('cookie_creation_time', now.toString());
-              setRemainingSeconds(30);
+              setRemainingSeconds(Math.floor(sessionTimeoutMs / 1000));
             }
           }
         } catch {
@@ -62,7 +70,7 @@ export default function Home() {
     const interval = setInterval(checkCookie, 1000);
 
     return () => clearInterval(interval);
-  }, []);
+  }, [sessionTimeoutMs]);
 
   const menuItems: Array<{
     title: string;
@@ -87,17 +95,45 @@ export default function Home() {
       color: 'primary' as const,
     },
     {
-      title: 'Login',
-      description: 'Sign in with your existing credentials or passkeys',
+      title: 'Login with Password',
+      description: 'Sign in using username and password',
       icon: <Login fontSize="large" />,
-      href: '/login',
+      href: '/login/password',
       color: 'secondary' as const,
     },
     {
-      title: 'Login (DBSC)',
-      description: 'Device-bound session credentials login',
+      title: 'Login with Passkeys',
+      description: 'Passwordless sign-in using WebAuthn passkeys',
+      icon: <VpnKey fontSize="large" />,
+      href: '/login/passkeys',
+      color: 'secondary' as const,
+    },
+    {
+      title: 'Immediate Login',
+      description: 'One-click sign-in using Chrome Immediate Mediation',
+      icon: <Bolt fontSize="large" />,
+      href: '/login/immediate',
+      color: 'secondary' as const,
+    },
+    {
+      title: 'Login with Password (DBSC)',
+      description: 'Password login with device-bound session credentials',
       icon: <Security fontSize="large" />,
-      href: '/login/dbsc',
+      href: '/login/password-dbsc',
+      color: 'secondary' as const,
+    },
+    {
+      title: 'Login with Passkeys (DBSC)',
+      description: 'Passkey login with device-bound session credentials',
+      icon: <Security fontSize="large" />,
+      href: '/login/passkeys-dbsc',
+      color: 'secondary' as const,
+    },
+    {
+      title: 'Immediate Login (DBSC)',
+      description: 'One-click login with device-bound session credentials',
+      icon: <Security fontSize="large" />,
+      href: '/login/immediate-dbsc',
       color: 'secondary' as const,
     },
     {
@@ -105,6 +141,13 @@ export default function Home() {
       description: 'Access your authenticated user dashboard',
       icon: <AdminPanelSettings fontSize="large" />,
       href: '/user',
+      color: 'success' as const,
+    },
+    {
+      title: 'Change Password',
+      description: 'Update your password (requires authentication)',
+      icon: <Password fontSize="large" />,
+      href: '/change-password',
       color: 'success' as const,
     },
     {
@@ -119,14 +162,11 @@ export default function Home() {
   return (
     <Container maxWidth="lg" sx={{ py: 4 }}>
       <Box sx={{ textAlign: 'center', mb: 4 }}>
-        <Typography variant="h2" component="h1" gutterBottom>
+        <Typography variant="h4" component="h1" gutterBottom>
           Login Test Site
         </Typography>
-        <Typography variant="h5" color="text.secondary" gutterBottom>
-          Authentication Demonstration Platform
-        </Typography>
         <Box sx={{ mt: 3 }}>
-          <Typography variant="h4" component="div" sx={{ 
+          <Typography variant="h5" component="div" sx={{ 
             mb: 1,
             fontWeight: 'bold',
             color: cookieStatus !== 'NA' ? 'success.main' : 'text.secondary'
@@ -154,7 +194,7 @@ export default function Home() {
       <Box 
         sx={{ 
           display: 'grid', 
-          gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
+          gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', md: '1fr 1fr 1fr' },
           gap: 3 
         }}
       >
