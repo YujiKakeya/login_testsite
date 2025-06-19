@@ -15,6 +15,7 @@ import {
 } from '@mui/material';
 import { ArrowBack, Lock } from '@mui/icons-material';
 import Link from 'next/link';
+import { MessageType } from '@/lib/types';
 
 export default function ChangePasswordPage() {
   const [username, setUsername] = useState('');
@@ -22,7 +23,7 @@ export default function ChangePasswordPage() {
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [message, setMessage] = useState<MessageType>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

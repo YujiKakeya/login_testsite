@@ -7,7 +7,7 @@ import { getSessionTimeoutMs } from './session-config';
 export interface User {
   id: string;
   password?: string;
-  passkeys?: {
+  passkey?: {
     credentialID: string;
     credentialPublicKey: ArrayBuffer;
     counter: number;
@@ -48,6 +48,10 @@ export const storage = {
     if (user) {
       users.set(id, { ...user, ...updates });
     }
+  },
+
+  deleteUser: (id: string): void => {
+    users.delete(id);
   },
 
   // Session management

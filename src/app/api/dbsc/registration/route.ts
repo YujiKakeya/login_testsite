@@ -3,8 +3,6 @@ import { cookies } from 'next/headers';
 import { verifySessionJWT, createDBSCResponse, generateRandomValue } from '@/lib/dbsc';
 
 export async function POST(request: NextRequest) {
-  console.log('[DBSC] === Received DBSC Registration Request ===');
-  
   try {
     const url = new URL(request.url);
     const dbscToken = url.searchParams.get('dbsc');
@@ -21,8 +19,6 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Missing Sec-Session-Response header' }, { status: 400 });
     }
 
-    console.log('[DBSC] DBSC Token:', dbscToken);
-    console.log('[DBSC] Sec-Session-Response JWT received');
 
     // Verify the JWT
     const verificationResult = verifySessionJWT(dbscToken, sessionResponseJWT);
@@ -32,20 +28,16 @@ export async function POST(request: NextRequest) {
     }
 
     const userData = verificationResult.userData!;
-    console.log('[DBSC] JWT Verification was Successful');
 
     // Generate user token
     const userToken = generateRandomValue();
     userData.setUserToken(userToken);
-    
-    console.log('[DBSC] Generated User Token:', userToken);
 
     // Create DBSC response
     const responsePayload = createDBSCResponse(userData, dbscToken);
     
     // Set cookie
     const cookieStore = await cookies();
-    console.log(userToken);
     cookieStore.set('authorized_user', userToken, {
       maxAge: 30, // 30 seconds
       httpOnly: false,
@@ -54,9 +46,6 @@ export async function POST(request: NextRequest) {
       path: '/',
     });
 
-    console.log('[DBSC] Response Payload:', responsePayload);
-    console.log('[DBSC] === Sent response ===');
-    
     return NextResponse.json(responsePayload);
   } catch (error) {
     console.error('[DBSC] Error processing registration request:', error);

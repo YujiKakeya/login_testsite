@@ -16,11 +16,13 @@ import {
 import { ArrowBack, Fingerprint } from '@mui/icons-material';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { signalUnknownCredential } from '@/lib/webauthn-utils';
+import { MessageType } from '@/lib/types';
 
-export default function LoginPasskeysPage() {
+export default function LoginPasskeyPage() {
   const [userId, setUserId] = useState('');
   const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [message, setMessage] = useState<MessageType>(null);
   const router = useRouter();
 
   const handlePasskeyLogin = async () => {
@@ -47,8 +49,8 @@ export default function LoginPasskeysPage() {
         if (optionsResponse.status === 404) {
           setMessage({ type: 'error', text: 'User not found. Please check your User ID.' });
           return;
-        } else if (optionsResponse.status === 400 && error.error.includes('No passkeys')) {
-          setMessage({ type: 'error', text: 'No passkeys registered for this user. Please register a passkey first.' });
+        } else if (optionsResponse.status === 400 && error.error.includes('No passkey')) {
+          setMessage({ type: 'error', text: 'No passkey registered for this user. Please register a passkey first.' });
           return;
         }
         throw new Error(error.error || 'Failed to get authentication options');
@@ -105,6 +107,8 @@ export default function LoginPasskeysPage() {
         setMessage({ type: 'success', text: 'Passkey login successful! Redirecting...' });
         router.push('/');
       } else {
+        // Authentication failed - signal unknown credential to browser
+        await signalUnknownCredential(credential.id);
         setMessage({ type: 'error', text: verificationResult.error || 'Authentication verification failed' });
       }
     } catch (error: any) {
@@ -112,7 +116,7 @@ export default function LoginPasskeysPage() {
       if (error.name === 'NotAllowedError') {
         setMessage({ type: 'error', text: 'Authentication was cancelled or not allowed' });
       } else if (error.name === 'NotSupportedError') {
-        setMessage({ type: 'error', text: 'Passkeys are not supported on this device/browser' });
+        setMessage({ type: 'error', text: 'Passkey is not supported on this device/browser' });
       } else {
         setMessage({ type: 'error', text: error.message || 'Authentication failed' });
       }
@@ -134,10 +138,10 @@ export default function LoginPasskeysPage() {
             Back to Home
           </Button>
           <Typography variant="h4" component="h1" gutterBottom>
-            Login with Passkeys
+            Login with Passkey
           </Typography>
           <Typography color="text.secondary">
-            Sign in using your saved passkeys for passwordless authentication
+            Login using your saved passkey for passwordless authentication
           </Typography>
         </Box>
 
@@ -165,7 +169,7 @@ export default function LoginPasskeysPage() {
             margin="normal"
             required
             disabled={loading}
-            helperText="Enter your User ID to authenticate with passkeys"
+            helperText="Enter your User ID to authenticate with passkey"
           />
           <Button
             onClick={handlePasskeyLogin}
@@ -176,14 +180,14 @@ export default function LoginPasskeysPage() {
             startIcon={loading ? <CircularProgress size={20} /> : <Fingerprint />}
             sx={{ mt: 3 }}
           >
-            {loading ? 'Authenticating...' : 'Sign In with Passkey'}
+            {loading ? 'Authenticating...' : 'Login with Passkey'}
           </Button>
         </Box>
 
         <Box sx={{ mt: 3, textAlign: 'center' }}>
           <Typography variant="body2" color="text.secondary">
             Don&apos;t have a passkey?{' '}
-            <Link href="/register/passkeys" style={{ textDecoration: 'none' }}>
+            <Link href="/register/passkey" style={{ textDecoration: 'none' }}>
               <Typography component="span" color="primary" sx={{ textDecoration: 'underline' }}>
                 Register here
               </Typography>

@@ -12,8 +12,8 @@ interface UserPasskey {
   transports?: string[];
 }
 
-export function createCredentialRequestOptions(challenge: string, userPasskeys?: UserPasskey[]) {
-  const allowCredentials = userPasskeys?.map(passkey => ({
+export function createCredentialRequestOptions(challenge: string, userPasskey?: UserPasskey[]) {
+  const allowCredentials = userPasskey?.map(passkey => ({
     id: Buffer.from(passkey.credentialID, 'base64url'),
     type: 'public-key' as const,
     transports: passkey.transports || ['hybrid', 'usb', 'ble', 'nfc', 'internal']
@@ -97,5 +97,40 @@ export function verifyType(clientDataJSON: number[], expectedType: string): bool
     return clientData.type === expectedType;
   } catch {
     return false;
+  }
+}
+
+// Client-side WebAuthn utilities
+export async function signalUnknownCredential(credentialId: string, rpId?: string): Promise<void> {
+  try {
+    if ((PublicKeyCredential as any).signalUnknownCredential) {
+      let effectiveRpId = rpId;
+      
+      // If rpId not provided, get it from WebAuthn config
+      if (!effectiveRpId) {
+        const configResponse = await fetch('/api/webauthn/config');
+        if (configResponse.ok) {
+          const config = await configResponse.json();
+          effectiveRpId = config.rpID;
+        }
+      }
+
+      if (effectiveRpId) {
+        await (PublicKeyCredential as any).signalUnknownCredential({
+          rpId: effectiveRpId,
+          credentialId
+        });
+      }
+    }
+  } catch (error) {
+    console.warn('Failed to signal unknown credential:', error);
+  }
+}
+
+export async function signalUnknownCredentials(credentialIds: string[], rpId: string): Promise<void> {
+  if ((PublicKeyCredential as any).signalUnknownCredential) {
+    for (const credentialId of credentialIds) {
+      await signalUnknownCredential(credentialId, rpId);
+    }
   }
 }

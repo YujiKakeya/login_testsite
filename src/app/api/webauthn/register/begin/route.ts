@@ -13,7 +13,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Allow adding passkeys to existing users
+    // Allow adding passkey to existing users
     const existingUser = storage.getUser(userId);
 
     // Generate challenge
@@ -23,7 +23,7 @@ export async function POST(request: NextRequest) {
     const options = createCredentialCreationOptions(
       userId, 
       challenge, 
-      existingUser?.passkeys
+      existingUser?.passkey
     );
 
     // Store challenge for verification

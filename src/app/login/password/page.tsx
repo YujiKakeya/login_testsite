@@ -1,6 +1,5 @@
 'use client';
 
-import { useState } from 'react';
 import { 
   Container, 
   Paper, 
@@ -15,64 +14,52 @@ import {
 } from '@mui/material';
 import { ArrowBack, Login as LoginIcon } from '@mui/icons-material';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useFormState, useApiSubmission, validateForm, validators } from '@/lib/form-utils';
+import { API_ENDPOINTS, ROUTES, LOCAL_STORAGE_KEYS } from '@/lib/constants';
+import type { LoginFormData } from '@/lib/types';
 
 export default function LoginPasswordPage() {
-  const [formData, setFormData] = useState({
+  const { formData, handleInputChange } = useFormState<LoginFormData>({
     id: '',
     password: '',
   });
-  const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
-  const router = useRouter();
-
-  const handleInputChange = (field: string) => (event: React.ChangeEvent<HTMLInputElement>) => {
-    setFormData(prev => ({
-      ...prev,
-      [field]: event.target.value,
-    }));
-  };
+  
+  const { loading, message, submitApi } = useApiSubmission();
 
   const handlePasswordLogin = async (event: React.FormEvent) => {
     event.preventDefault();
     
-    if (!formData.id.trim() || !formData.password.trim()) {
-      setMessage({ type: 'error', text: 'Please enter both ID and password' });
+    // Validate form data
+    const validationError = validateForm(formData, {
+      id: [validators.required, (value) => validators.minLength(value, 3, 'User ID')],
+      password: [validators.required]
+    });
+
+    if (validationError) {
       return;
     }
 
-    setLoading(true);
-    setMessage(null);
-
-    try {
-      const response = await fetch('/api/login', {
+    await submitApi(
+      () => fetch(API_ENDPOINTS.LOGIN, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify(formData),
-      });
-
-      const result = await response.json();
-
-      if (response.ok) {
-        // Store creation time for countdown display
-        localStorage.setItem('cookie_creation_time', Date.now().toString());
-        
-        setMessage({ type: 'success', text: 'Login successful! Redirecting...' });
-        
-        // ブラウザがパスワード保存を認識するために少し遅延させる
-        setTimeout(() => {
-          router.push('/');
-        }, 500);
-      } else {
-        setMessage({ type: 'error', text: result.error || 'Login failed' });
+      }),
+      {
+        onSuccess: (data) => {
+          // Store creation time for countdown display
+          if (data.cookieCreationTime) {
+            localStorage.setItem(LOCAL_STORAGE_KEYS.COOKIE_CREATION_TIME, data.cookieCreationTime.toString());
+          } else {
+            localStorage.setItem(LOCAL_STORAGE_KEYS.COOKIE_CREATION_TIME, Date.now().toString());
+          }
+        },
+        redirectTo: ROUTES.HOME,
+        redirectDelay: 500 // ブラウザがパスワード保存を認識するために少し遅延
       }
-    } catch {
-      setMessage({ type: 'error', text: 'Network error occurred' });
-    } finally {
-      setLoading(false);
-    }
+    );
   };
 
   return (
@@ -81,7 +68,7 @@ export default function LoginPasswordPage() {
         <Box sx={{ mb: 3 }}>
           <Button
             component={Link}
-            href="/"
+            href={ROUTES.HOME}
             startIcon={<ArrowBack />}
             sx={{ mb: 2 }}
           >
@@ -91,7 +78,7 @@ export default function LoginPasswordPage() {
             Login with Password
           </Typography>
           <Typography color="text.secondary">
-            Sign in using your username and password
+            Login using your username and password
           </Typography>
         </Box>
 
@@ -141,14 +128,14 @@ export default function LoginPasswordPage() {
             startIcon={loading ? <CircularProgress size={20} /> : <LoginIcon />}
             sx={{ mt: 3 }}
           >
-            {loading ? 'Signing In...' : 'Sign In'}
+            {loading ? 'Logging In...' : 'Login'}
           </Button>
         </Box>
 
         <Box sx={{ mt: 3, textAlign: 'center' }}>
           <Typography variant="body2" color="text.secondary">
             Don&apos;t have an account?{' '}
-            <Link href="/register/password" style={{ textDecoration: 'none' }}>
+            <Link href={ROUTES.REGISTER_PASSWORD} style={{ textDecoration: 'none' }}>
               <Typography component="span" color="primary" sx={{ textDecoration: 'underline' }}>
                 Register here
               </Typography>

@@ -14,6 +14,7 @@ import {
 import { ArrowBack } from '@mui/icons-material';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { MessageType } from '@/lib/types';
 
 export default function RegisterPassword() {
   const [formData, setFormData] = useState({
@@ -21,7 +22,7 @@ export default function RegisterPassword() {
     password: '',
   });
   const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [message, setMessage] = useState<MessageType>(null);
   const router = useRouter();
 
   const handleInputChange = (field: string) => (event: React.ChangeEvent<HTMLInputElement>) => {

@@ -13,13 +13,14 @@ import {
 } from '@mui/material';
 import { ArrowBack, Login as LoginIcon } from '@mui/icons-material';
 import Link from 'next/link';
+import { MessageType } from '@/lib/types';
 export default function DBSCLoginPage() {
   const [formData, setFormData] = useState({
     id: '',
     password: '',
   });
   const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [message, setMessage] = useState<MessageType>(null);
 
   const handleInputChange = (field: string) => (event: React.ChangeEvent<HTMLInputElement>) => {
     setFormData(prev => ({
@@ -88,7 +89,7 @@ export default function DBSCLoginPage() {
             Login with DBSC
           </Typography>
           <Typography color="text.secondary">
-            Sign in with your existing credentials or passkeys
+            Login with your existing credentials or passkey
           </Typography>
         </Box>
 

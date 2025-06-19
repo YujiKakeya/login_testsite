@@ -61,13 +61,13 @@ export async function POST(request: NextRequest) {
     const existingUser = storage.getUser(userId);
     if (existingUser) {
       // Add passkey to existing user
-      const updatedPasskeys = [...(existingUser.passkeys || []), newPasskey];
-      storage.updateUser(userId, { passkeys: updatedPasskeys });
+      const updatedPasskey = [...(existingUser.passkey || []), newPasskey];
+      storage.updateUser(userId, { passkey: updatedPasskey });
     } else {
       // Create new user with passkey
       storage.createUser({
         id: userId,
-        passkeys: [newPasskey],
+        passkey: [newPasskey],
       });
     }
 

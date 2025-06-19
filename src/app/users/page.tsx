@@ -30,7 +30,7 @@ interface SessionInfo {
 interface UserInfo {
   id: string;
   hasPassword: boolean;
-  hasPasskeys: boolean;
+  hasPasskey: boolean;
   passkeyCount: number;
   sessions: SessionInfo[];
   hasActiveSessions: boolean;
@@ -112,7 +112,7 @@ export default function UsersPage() {
           </Button>
           <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
             <Typography variant="h4" component="h1">
-              Registered Users
+              Users List
             </Typography>
             <Button
               onClick={refreshUsers}
@@ -176,16 +176,16 @@ export default function UsersPage() {
                             size="small"
                           />
                         )}
-                        {user.hasPasskeys && (
+                        {user.hasPasskey && (
                           <Chip
                             icon={<VpnKey />}
-                            label="Passkeys"
+                            label="Passkey"
                             color="secondary"
                             variant="outlined"
                             size="small"
                           />
                         )}
-                        {!user.hasPassword && !user.hasPasskeys && (
+                        {!user.hasPassword && !user.hasPasskey && (
                           <Chip
                             label="No Auth"
                             color="error"
@@ -218,10 +218,10 @@ export default function UsersPage() {
                     </TableCell>
                     <TableCell>
                       <Typography variant="body2" color="text.secondary">
-                        {user.hasPasskeys && `${user.passkeyCount} passkey${user.passkeyCount !== 1 ? 's' : ''}`}
-                        {user.hasPassword && user.hasPasskeys && ' • '}
+                        {user.hasPasskey && `${user.passkeyCount} passkey${user.passkeyCount !== 1 ? 's' : ''}`}
+                        {user.hasPassword && user.hasPasskey && ' • '}
                         {user.hasPassword && 'Password set'}
-                        {!user.hasPassword && !user.hasPasskeys && 'No authentication configured'}
+                        {!user.hasPassword && !user.hasPasskey && 'No authentication configured'}
                       </Typography>
                     </TableCell>
                   </TableRow>

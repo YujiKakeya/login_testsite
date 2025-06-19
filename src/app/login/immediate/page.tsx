@@ -16,10 +16,12 @@ import {
 import { ArrowBack, Bolt, Security, Fingerprint, Password } from '@mui/icons-material';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { signalUnknownCredential } from '@/lib/webauthn-utils';
+import { MessageType } from '@/lib/types';
 
 export default function ImmediateLoginPage() {
   const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(null);
+  const [message, setMessage] = useState<MessageType>(null);
   const [immediateMediationSupported, setImmediateMediationSupported] = useState<boolean | null>(null);
   const [autoLoginAttempted, setAutoLoginAttempted] = useState(false);
   const router = useRouter();
@@ -102,7 +104,7 @@ export default function ImmediateLoginPage() {
         return;
       }
 
-      // Try immediate mediation with both passwords and passkeys
+      // Try immediate mediation with both passwords and passkey
       const credential = await navigator.credentials.get({
         password: true,
         publicKey: publicKeyOptions,
@@ -193,6 +195,8 @@ export default function ImmediateLoginPage() {
             localStorage.setItem('cookie_creation_time', Date.now().toString());
             setTimeout(() => router.push('/'), 1000);
           } else {
+            // Passkey authentication failed - signal unknown credential
+            await signalUnknownCredential(passkeyCred.id);
             setMessage({ 
               type: 'error', 
               text: verificationResult.error || 'Passkey verification failed' 
@@ -252,7 +256,7 @@ export default function ImmediateLoginPage() {
             Immediate Login
           </Typography>
           <Typography color="text.secondary">
-            One-click sign-in using Chrome&apos;s Immediate Mediation feature
+            One-click login using Chrome&apos;s Immediate Mediation feature
           </Typography>
         </Box>
 
@@ -263,7 +267,7 @@ export default function ImmediateLoginPage() {
               Instant Authentication
             </Typography>
             <Typography variant="body2" color="primary.contrastText" sx={{ mt: 1 }}>
-              Using saved passwords and passkeys for immediate sign-in
+              Using saved passwords and passkey for immediate login
             </Typography>
           </CardContent>
         </Card>
@@ -313,11 +317,11 @@ export default function ImmediateLoginPage() {
             startIcon={loading ? <CircularProgress size={20} /> : <Bolt />}
             sx={{ mb: 2 }}
           >
-            {loading ? 'Authenticating...' : 'Sign In Immediately'}
+            {loading ? 'Authenticating...' : 'Login Immediately'}
           </Button>
           
           <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-            This will attempt to sign you in using saved passwords or passkeys
+            This will attempt to login using saved passwords or passkey
           </Typography>
         </Box>
 
@@ -340,7 +344,7 @@ export default function ImmediateLoginPage() {
             </Typography>
             <Typography component="li" variant="body2" color="warning.contrastText">
               <Fingerprint sx={{ fontSize: 16, mr: 1, verticalAlign: 'middle' }} />
-              Passkeys saved in Chrome, Windows Hello, or iCloud Keychain
+              Passkey saved in Chrome, Windows Hello, or iCloud Keychain
             </Typography>
           </Box>
         </Box>

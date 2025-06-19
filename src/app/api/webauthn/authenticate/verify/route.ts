@@ -2,11 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { storage } from '@/lib/storage';
 import { verifyChallenge, verifyOrigin, verifyType } from '@/lib/webauthn-utils';
 import { webAuthnConfig } from '@/lib/webauthn-config';
-import { getSessionTimeoutMs } from '@/lib/session-config';
+import { createAuthenticatedResponse } from '@/lib/session-utils';
+import { handleApiError } from '@/lib/api-utils';
 
 export async function POST(request: NextRequest) {
   try {
-    const { authenticationResponse, immediateSessionId } = await request.json();
+    const { authenticationResponse, immediateSessionId, conditionalSessionId } = await request.json();
 
     if (!authenticationResponse) {
       return NextResponse.json(
@@ -15,13 +16,18 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Try to get challenge from either regular auth or immediate auth with session ID
+    // Try to get challenge from regular auth, immediate auth, or conditional UI
     let expectedChallenge = storage.getChallenge('auth');
     let challengeKey = 'auth';
     
     if (!expectedChallenge && immediateSessionId) {
       expectedChallenge = storage.getChallenge(immediateSessionId);
       challengeKey = immediateSessionId;
+    }
+    
+    if (!expectedChallenge && conditionalSessionId) {
+      expectedChallenge = storage.getChallenge(conditionalSessionId);
+      challengeKey = conditionalSessionId;
     }
     
     if (!expectedChallenge) {
@@ -58,13 +64,13 @@ export async function POST(request: NextRequest) {
 
     // Find user by credential ID
     const credentialID = authenticationResponse.id;
-    let foundUser: { id: string; passkeys?: { credentialID: string }[] } | null = null;
+    let foundUser: { id: string; passkey?: { credentialID: string }[] } | null = null;
 
     // Search through all users to find matching credential
     const allUsers = storage.getAllUsers();
     for (const user of allUsers) {
-      if (user.passkeys) {
-        for (const passkey of user.passkeys) {
+      if (user.passkey) {
+        for (const passkey of user.passkey) {
           if (passkey.credentialID === credentialID) {
             foundUser = user;
             break;
@@ -81,43 +87,19 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Create session
-    const sessionId = storage.createSession(foundUser.id);
-
     // Clear the specific challenge that was used
     storage.clearChallenge(challengeKey);
 
-    // Get session timeout from config
-    const timeoutMs = getSessionTimeoutMs();
-    const expires = new Date();
-    expires.setTime(expires.getTime() + timeoutMs);
-
-    const response = NextResponse.json({
-      verified: true,
-      userId: foundUser.id,
-      message: 'Authentication successful',
-    });
-
-    response.cookies.set('authorized_user', foundUser.id, {
-      expires,
-      httpOnly: false,
-      secure: false,
-      sameSite: 'lax',
-    });
-
-    response.cookies.set('session_id', sessionId, {
-      expires,
-      httpOnly: false, // Disabled for test site to allow JS access
-      secure: false,
-      sameSite: 'lax',
-    });
-
-    return response;
-  } catch (error) {
-    console.error('WebAuthn authentication verify error:', error);
-    return NextResponse.json(
-      { error: 'Authentication verification failed' },
-      { status: 500 }
+    // Create authenticated response with session and cookies
+    return createAuthenticatedResponse(
+      {
+        verified: true,
+        userId: foundUser.id,
+        message: 'Authentication successful',
+      },
+      foundUser.id
     );
+  } catch (error) {
+    return handleApiError(error, 'WebAuthn authentication verify');
   }
 }

@@ -74,88 +74,82 @@ export default function Home() {
 
   const menuItems: Array<{
     title: string;
-    description: string;
     icon: React.ReactElement;
     href: string;
-    color: 'primary' | 'secondary' | 'success' | 'warning';
+    color: 'primary' | 'secondary' | 'success' | 'warning' | 'error' | 'info';
     disabled?: boolean;
   }> = [
     {
-      title: 'Register (ID/Password)',
-      description: 'Create an account using traditional username and password',
+      title: 'Register with Password',
       icon: <Person fontSize="large" />,
       href: '/register/password',
-      color: 'primary' as const,
+      color: 'secondary' as const,
     },
     {
-      title: 'Register (Passkeys)',
-      description: 'Create an account using modern passkey authentication',
+      title: 'Register with Passkey',
       icon: <VpnKey fontSize="large" />,
-      href: '/register/passkeys',
-      color: 'primary' as const,
+      href: '/register/passkey',
+      color: 'secondary' as const,
     },
     {
       title: 'Login with Password',
-      description: 'Sign in using username and password',
       icon: <Login fontSize="large" />,
       href: '/login/password',
-      color: 'secondary' as const,
+      color: 'primary' as const,
     },
     {
-      title: 'Login with Passkeys',
-      description: 'Passwordless sign-in using WebAuthn passkeys',
+      title: 'Login with Passkey',
       icon: <VpnKey fontSize="large" />,
-      href: '/login/passkeys',
-      color: 'secondary' as const,
+      href: '/login/passkey',
+      color: 'primary' as const,
+    },
+    {
+      title: 'Conditional UI Login',
+      icon: <VpnKey fontSize="large" />,
+      href: '/login/conditional',
+      color: 'primary' as const,
     },
     {
       title: 'Immediate Login',
-      description: 'One-click sign-in using Chrome Immediate Mediation',
       icon: <Bolt fontSize="large" />,
       href: '/login/immediate',
-      color: 'secondary' as const,
+      color: 'primary' as const,
     },
     {
       title: 'Login with Password (DBSC)',
-      description: 'Password login with device-bound session credentials',
       icon: <Security fontSize="large" />,
       href: '/login/password-dbsc',
-      color: 'secondary' as const,
+      color: 'info' as const,
     },
     {
-      title: 'Login with Passkeys (DBSC)',
-      description: 'Passkey login with device-bound session credentials',
+      title: 'Login with Passkey (DBSC)',
       icon: <Security fontSize="large" />,
-      href: '/login/passkeys-dbsc',
-      color: 'secondary' as const,
+      href: '/login/passkey-dbsc',
+      color: 'info' as const,
     },
     {
       title: 'Immediate Login (DBSC)',
-      description: 'One-click login with device-bound session credentials',
       icon: <Security fontSize="large" />,
       href: '/login/immediate-dbsc',
-      color: 'secondary' as const,
+      color: 'info' as const,
     },
     {
       title: 'User Page',
-      description: 'Access your authenticated user dashboard',
       icon: <AdminPanelSettings fontSize="large" />,
       href: '/user',
       color: 'success' as const,
     },
     {
       title: 'Change Password',
-      description: 'Update your password (requires authentication)',
       icon: <Password fontSize="large" />,
       href: '/change-password',
-      color: 'success' as const,
+      color: 'warning' as const,
     },
     {
       title: 'Users List',
-      description: 'View all registered users and their authentication methods',
       icon: <Group fontSize="large" />,
       href: '/users',
-      color: 'warning' as const,
+      color: 'error' as const,
     },
   ];
 
@@ -163,7 +157,7 @@ export default function Home() {
     <Container maxWidth="lg" sx={{ py: 4 }}>
       <Box sx={{ textAlign: 'center', mb: 4 }}>
         <Typography variant="h4" component="h1" gutterBottom>
-          Login Test Site
+          Login Website
         </Typography>
         <Box sx={{ mt: 3 }}>
           <Typography variant="h5" component="div" sx={{ 
@@ -218,9 +212,6 @@ export default function Home() {
               </Box>
               <Typography variant="h6" component="h2" gutterBottom>
                 {item.title}
-              </Typography>
-              <Typography color="text.secondary">
-                {item.description}
               </Typography>
             </CardContent>
             <CardActions sx={{ justifyContent: 'center', pb: 2 }}>

@@ -3,8 +3,6 @@ import { cookies } from 'next/headers';
 import { verifySessionJWT, createDBSCResponse, generateRandomValue, dbscDatabase } from '@/lib/dbsc';
 
 export async function POST(request: NextRequest) {
-  console.log('[DBSC] === Received Refresh Request ===');
-  
   try {
     const url = new URL(request.url);
     const dbscToken = url.searchParams.get('dbsc');
@@ -28,17 +26,12 @@ export async function POST(request: NextRequest) {
       const newChallenge = generateRandomValue();
       userData.setChallenge(newChallenge);
       
-      console.log('[DBSC] New Challenge:', newChallenge);
-      
       const response = NextResponse.json({ error: 'Authentication required' }, { status: 401 });
       response.headers.set('Sec-Session-Challenge', `"${newChallenge}";id="${dbscToken}"`);
       
-      console.log('[DBSC] === Sent New Challenge Response ===');
       return response;
     } else {
       // JWT provided - verify and refresh session
-      console.log('[DBSC] DBSC Token:', dbscToken);
-      console.log('[DBSC] Sec-Session-Response JWT received for refresh');
 
       // Verify the JWT
       const verificationResult = verifySessionJWT(dbscToken, sessionResponseJWT);
@@ -48,13 +41,10 @@ export async function POST(request: NextRequest) {
       }
 
       const userData = verificationResult.userData!;
-      console.log('[DBSC] JWT Verification was Successful for refresh');
 
       // Generate new user token
       const userToken = generateRandomValue();
       userData.setUserToken(userToken);
-      
-      console.log('[DBSC] Generated new User Token:', userToken);
 
       // Create DBSC response
       const responsePayload = createDBSCResponse(userData, dbscToken);
@@ -69,9 +59,6 @@ export async function POST(request: NextRequest) {
         path: '/',
       });
 
-      console.log('[DBSC] Refresh Response Payload:', responsePayload);
-      console.log('[DBSC] === Sent refresh response ===');
-      
       return NextResponse.json(responsePayload);
     }
   } catch (error) {

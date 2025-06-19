@@ -1,8 +1,23 @@
-import { NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { storage } from '@/lib/storage';
+import { createErrorResponse, createSuccessResponse, handleApiError } from '@/lib/api-utils';
+import { ERROR_MESSAGES, HTTP_STATUS } from '@/lib/constants';
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
+    // Require authentication to view user list
+    const sessionId = request.cookies.get('session_id')?.value;
+    
+    if (!sessionId) {
+      return createErrorResponse(ERROR_MESSAGES.AUTH_REQUIRED, HTTP_STATUS.UNAUTHORIZED);
+    }
+
+    // Verify session
+    const session = storage.getSession(sessionId);
+    if (!session) {
+      return createErrorResponse('Invalid or expired session', HTTP_STATUS.UNAUTHORIZED);
+    }
+
     const allUsers = storage.getAllUsers();
     const allSessions = storage.getSessions();
     
@@ -21,22 +36,15 @@ export async function GET() {
       return {
         id: user.id,
         hasPassword: !!user.password,
-        hasPasskeys: !!(user.passkeys && user.passkeys.length > 0),
-        passkeyCount: user.passkeys?.length || 0,
+        hasPasskey: !!(user.passkey && user.passkey.length > 0),
+        passkeyCount: user.passkey?.length || 0,
         sessions: userSessions,
         hasActiveSessions: userSessions.some(s => !s.isExpired)
       };
     });
 
-    return NextResponse.json(
-      { users: userList },
-      { status: 200 }
-    );
+    return createSuccessResponse({ users: userList });
   } catch (error) {
-    console.error('Get users error:', error);
-    return NextResponse.json(
-      { error: 'Internal server error' },
-      { status: 500 }
-    );
+    return handleApiError(error, 'Get users');
   }
 }

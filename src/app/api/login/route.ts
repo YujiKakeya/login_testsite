@@ -1,69 +1,49 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { storage } from '@/lib/storage';
 import { verifyPassword } from '@/lib/auth';
-import { getSessionTimeoutMs } from '@/lib/session-config';
+import { 
+  parseAndValidateBody, 
+  createErrorResponse, 
+  handleApiError 
+} from '@/lib/api-utils';
+import { createAuthenticatedResponse } from '@/lib/session-utils';
+import { validateLoginRequest } from '@/lib/validation-schemas';
+import { ERROR_MESSAGES, SUCCESS_MESSAGES, HTTP_STATUS } from '@/lib/constants';
+import type { LoginFormData } from '@/lib/types';
 
 export async function POST(request: NextRequest) {
   try {
-    const { id, password } = await request.json();
+    // Parse and validate request body
+    const { data: loginData, error: parseError } = await parseAndValidateBody<LoginFormData>(
+      request,
+      validateLoginRequest
+    );
 
-    if (!id || !password) {
-      return NextResponse.json(
-        { error: 'ID and password are required' },
-        { status: 400 }
-      );
+    if (parseError) {
+      return createErrorResponse(parseError, HTTP_STATUS.BAD_REQUEST);
     }
+
+    const { id, password } = loginData;
 
     // Get user
     const user = storage.getUser(id);
     if (!user || !user.password) {
-      return NextResponse.json(
-        { error: 'Invalid credentials' },
-        { status: 401 }
-      );
+      return createErrorResponse(ERROR_MESSAGES.INVALID_CREDENTIALS, HTTP_STATUS.UNAUTHORIZED);
     }
 
     // Verify password
     if (!verifyPassword(password, user.password)) {
-      return NextResponse.json(
-        { error: 'Invalid credentials' },
-        { status: 401 }
-      );
+      return createErrorResponse(ERROR_MESSAGES.INVALID_CREDENTIALS, HTTP_STATUS.UNAUTHORIZED);
     }
 
-    // Create session
-    const sessionId = storage.createSession(id);
-
-    // Set cookie with configured session timeout
-    const timeoutMs = getSessionTimeoutMs();
-    const expires = new Date();
-    expires.setTime(expires.getTime() + timeoutMs);
-
-    const response = NextResponse.json(
-      { message: 'Login successful', userId: id },
-      { status: 200 }
+    // Create authenticated response with session and cookies
+    return createAuthenticatedResponse(
+      { userId: id },
+      id,
+      SUCCESS_MESSAGES.LOGIN_SUCCESS
     );
 
-    response.cookies.set('authorized_user', id, {
-      expires,
-      httpOnly: false,
-      secure: false,
-      sameSite: 'lax',
-    });
-
-    response.cookies.set('session_id', sessionId, {
-      expires,
-      httpOnly: false,
-      secure: false,
-      sameSite: 'lax',
-    });
-
-    return response;
   } catch (error) {
-    console.error('Login error:', error);
-    return NextResponse.json(
-      { error: 'Internal server error' },
-      { status: 500 }
-    );
+    return handleApiError(error, 'Login');
   }
 }

@@ -38,9 +38,9 @@ The project uses Geist fonts (sans and mono) loaded via `next/font/google` with 
 
 This site demonstrates various login methods:
 - **ID/Password Registration**: Traditional username/password registration
-- **Passkeys Registration**: Modern WebAuthn-based passwordless registration  
+- **Passkey Registration**: Modern WebAuthn-based passwordless registration  
 - **ID/Password Login**: Standard credential-based authentication
-- **Passkeys Login**: WebAuthn passwordless authentication
+- **Passkey Login**: WebAuthn passwordless authentication
 - **Session Management**: 30-second cookie-based sessions with server validation
 - **User Dashboard**: Protected page requiring authentication
 
@@ -66,7 +66,7 @@ src/
 │   │   └── dbsc/              # DBSC login placeholder
 │   ├── register/              # Registration pages
 │   │   ├── password/          # ID/Password registration
-│   │   └── passkeys/          # Passkeys registration
+│   │   └── passkey/          # Passkey registration
 │   ├── user/                  # Protected user dashboard
 │   ├── layout.tsx             # Root layout with MUI theme
 │   ├── page.tsx               # Home page with navigation
@@ -88,7 +88,7 @@ src/
 ## このプロジェクトの目的
 このプロジェクトでは、様々なログインのデモを提供します。具体的には以下の通りです。
 - Register (ID/Password)
-- Register (Passkeys)
+- Register (Passkey)
 - Login
 - Login (DBSC)
 - User Page
@@ -104,7 +104,7 @@ SPA構成を取り、ドメイン駆動で実装してください。
 - Home
   - 以下へのページへアクセスするリンクを設けてください。
     - Register (ID/Password)
-    - Register (Passkeys)
+    - Register (Passkey)
     - Login
     - Login (DBSC)
     - User Page
@@ -113,12 +113,12 @@ SPA構成を取り、ドメイン駆動で実装してください。
   - ID, Passwordでユーザを登録します。
   - ユーザ登録時は未ログインでよいです（ログインは必ずLoginページで行います）
   - BackでHomeへ戻れるようにリンクを設けておいてください。
-- Register (Passkeys)
-  - ID, Passkeysでユーザを登録します。
+- Register (Passkey)
+  - ID, Passkeyでユーザを登録します。
   - ユーザ登録時は未ログインでよいです（ログインは必ずLoginページで行います）
   - BackでHomeへ戻れるようにリンクを設けておいてください。
 - Login
-  - ID, Passwordでログインを行うか、Passkeysでログイン可能であればログインを行うようにしてください。
+  - ID, Passwordでログインを行うか、Passkeyでログイン可能であればログインを行うようにしてください。
   - ログイン成功時のセッション時間は30秒で、authorized_userというcookieを使用してください
   - Expiresはサーバ、クライアント両方で管理をしてください。つまり、cookieのexipresは30秒でセットしてください。
   - このcookieはjavascriptでアクセス可能にするため、httponly属性は不要です。secure属性も不要です。

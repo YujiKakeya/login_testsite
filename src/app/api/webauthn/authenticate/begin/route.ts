@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { storage } from '@/lib/storage';
 import { generateRandomChallenge, createCredentialRequestOptions } from '@/lib/webauthn-utils';
+import { webAuthnConfig } from '@/lib/webauthn-config';
 
 export async function POST(request: NextRequest) {
   try {
-    const { userId, immediate } = await request.json();
+    const { userId, immediate, conditional } = await request.json();
 
     if (!userId) {
       return NextResponse.json(
@@ -24,7 +25,7 @@ export async function POST(request: NextRequest) {
       // Create simple credential request options without user-specific restrictions
       const options = {
         challenge: Buffer.from(challenge, 'base64url'),
-        rpId: 'localhost',
+        rpId: webAuthnConfig.rpID,
         userVerification: 'preferred' as const,
         timeout: 60000,
         allowCredentials: [], // Empty for immediate mediation
@@ -34,6 +35,31 @@ export async function POST(request: NextRequest) {
 
       // Store challenge with unique session ID
       storage.setChallenge(immediateSessionId, challenge);
+      
+      return NextResponse.json(options);
+    }
+
+    // For conditional UI, allow without specific user validation
+    if (conditional) {
+      // Generate challenge for conditional UI
+      const challenge = generateRandomChallenge();
+      
+      // Generate unique session ID for this conditional UI attempt
+      const conditionalSessionId = `conditional-${Math.random().toString(36).substring(2)}-${Date.now()}`;
+      
+      // Create simple credential request options without user-specific restrictions
+      const options = {
+        challenge: Buffer.from(challenge, 'base64url'),
+        rpId: webAuthnConfig.rpID,
+        userVerification: 'preferred' as const,
+        timeout: 300000, // 5 minutes for conditional UI
+        allowCredentials: [], // Empty for conditional UI
+        // Include session ID for client to send back
+        conditionalSessionId
+      };
+
+      // Store challenge with unique session ID
+      storage.setChallenge(conditionalSessionId, challenge);
       
       return NextResponse.json(options);
     }
@@ -48,10 +74,10 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Check if user has passkeys
-    if (!user.passkeys || user.passkeys.length === 0) {
+    // Check if user has passkey
+    if (!user.passkey || user.passkey.length === 0) {
       return NextResponse.json(
-        { error: 'No passkeys registered for this user. Please register a passkey first.' },
+        { error: 'No passkey registered for this user. Please register a passkey first.' },
         { status: 400 }
       );
     }
@@ -60,7 +86,7 @@ export async function POST(request: NextRequest) {
     const challenge = generateRandomChallenge();
 
     // Create credential request options
-    const options = createCredentialRequestOptions(challenge, user.passkeys);
+    const options = createCredentialRequestOptions(challenge, user.passkey);
 
     // Store challenge temporarily
     storage.setChallenge('auth', challenge);

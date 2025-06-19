@@ -14,12 +14,13 @@ import {
 import { ArrowBack, Fingerprint } from '@mui/icons-material';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { MessageType } from '@/lib/types';
 // Using native navigator.credentials API
 
-export default function RegisterPasskeys() {
+export default function RegisterPasskey() {
   const [userId, setUserId] = useState('');
   const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [message, setMessage] = useState<MessageType>(null);
   const router = useRouter();
 
   const handleSubmit = async (event: React.FormEvent) => {
@@ -49,7 +50,6 @@ export default function RegisterPasskeys() {
       }
 
       const options = await optionsResponse.json();
-      console.dir(options, {depth: null});
 
       // Convert Base64URL strings to ArrayBuffers for WebAuthn API
       const processedOptions = {
@@ -109,7 +109,7 @@ export default function RegisterPasskeys() {
       if (err.name === 'NotAllowedError') {
         setMessage({ type: 'error', text: 'Registration was cancelled or not allowed' });
       } else if (err.name === 'NotSupportedError') {
-        setMessage({ type: 'error', text: 'Passkeys are not supported on this device/browser' });
+        setMessage({ type: 'error', text: 'Passkey is not supported on this device/browser' });
       } else {
         setMessage({ type: 'error', text: err.message || 'Registration failed' });
       }
@@ -131,7 +131,7 @@ export default function RegisterPasskeys() {
             Back to Home
           </Button>
           <Typography variant="h4" component="h1" gutterBottom>
-            Register with Passkeys
+            Register with Passkey
           </Typography>
           <Typography color="text.secondary">
             Create a new account using modern passkey authentication
