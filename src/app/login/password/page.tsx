@@ -15,7 +15,7 @@ import {
 import { ArrowBack, Login as LoginIcon } from '@mui/icons-material';
 import Link from 'next/link';
 import { useFormState, useApiSubmission, validateForm, validators } from '@/lib/form-utils';
-import { API_ENDPOINTS, ROUTES, LOCAL_STORAGE_KEYS } from '@/lib/constants';
+import { API_ENDPOINTS, ROUTES } from '@/lib/constants';
 import type { LoginFormData } from '@/lib/types';
 
 export default function LoginPasswordPage() {
@@ -48,13 +48,8 @@ export default function LoginPasswordPage() {
         body: JSON.stringify(formData),
       }),
       {
-        onSuccess: (data) => {
-          // Store creation time for countdown display
-          if (data.cookieCreationTime) {
-            localStorage.setItem(LOCAL_STORAGE_KEYS.COOKIE_CREATION_TIME, data.cookieCreationTime.toString());
-          } else {
-            localStorage.setItem(LOCAL_STORAGE_KEYS.COOKIE_CREATION_TIME, Date.now().toString());
-          }
+        onSuccess: () => {
+          // Login successful
         },
         redirectTo: ROUTES.HOME,
         redirectDelay: 500 // ブラウザがパスワード保存を認識するために少し遅延

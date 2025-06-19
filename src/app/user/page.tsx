@@ -54,7 +54,6 @@ export default function UserPage() {
   const handleLogout = () => {
     Cookies.remove('authorized_user');
     Cookies.remove('session_id');
-    localStorage.removeItem('cookie_creation_time');
     setUser(null);
   };
 
@@ -91,7 +90,6 @@ export default function UserPage() {
         // Clear all client-side data
         Cookies.remove('authorized_user');
         Cookies.remove('session_id');
-        localStorage.removeItem('cookie_creation_time');
 
         // Close dialog and redirect after a delay
         setTimeout(() => {

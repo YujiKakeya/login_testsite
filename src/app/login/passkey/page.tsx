@@ -101,9 +101,6 @@ export default function LoginPasskeyPage() {
       const verificationResult = await verificationResponse.json();
 
       if (verificationResponse.ok && verificationResult.verified) {
-        // Store creation time for countdown display
-        localStorage.setItem('cookie_creation_time', Date.now().toString());
-        
         setMessage({ type: 'success', text: 'Passkey login successful! Redirecting...' });
         router.push('/');
       } else {

@@ -101,7 +101,6 @@ export default function ConditionalLoginPage() {
           text: `Conditional UI login successful for: ${verificationResult.userId}` 
         });
         
-        localStorage.setItem('cookie_creation_time', Date.now().toString());
         setTimeout(() => router.push('/'), 1000);
       } else {
         // Passkey authentication failed - signal unknown credential
@@ -127,7 +126,7 @@ export default function ConditionalLoginPage() {
     } finally {
       setLoading(false);
     }
-  }, [router, signalUnknownCredential]);
+  }, [router]);
 
   const startConditionalUI = useCallback(async () => {
     try {
@@ -203,7 +202,7 @@ export default function ConditionalLoginPage() {
         abortControllerRef.current.abort();
       }
     };
-  }, [conditionalUISupported, loading, conditionalUIStarted]);
+  }, [conditionalUISupported, loading, conditionalUIStarted, startConditionalUI]);
 
   const handleManualLogin = () => {
     // Abort conditional UI and redirect to regular passkey login

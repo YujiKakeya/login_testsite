@@ -1,6 +1,5 @@
 'use client';
 
-import { useState } from 'react';
 import { 
   Container, 
   Paper, 
@@ -9,67 +8,58 @@ import {
   Typography, 
   Box, 
   Alert, 
-  CircularProgress
+  CircularProgress,
+  Card,
+  CardContent
 } from '@mui/material';
 import { ArrowBack, Login as LoginIcon } from '@mui/icons-material';
 import Link from 'next/link';
-import { MessageType } from '@/lib/types';
+import { useFormState, useApiSubmission, validateForm, validators } from '@/lib/form-utils';
+import { ROUTES } from '@/lib/constants';
+import type { LoginFormData } from '@/lib/types';
 export default function DBSCLoginPage() {
-  const [formData, setFormData] = useState({
+  const { formData, handleInputChange } = useFormState<LoginFormData>({
     id: '',
     password: '',
   });
-  const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState<MessageType>(null);
-
-  const handleInputChange = (field: string) => (event: React.ChangeEvent<HTMLInputElement>) => {
-    setFormData(prev => ({
-      ...prev,
-      [field]: event.target.value,
-    }));
-  };
+  
+  const { loading, message, submitApi } = useApiSubmission();
 
   const handlePasswordLogin = async (event: React.FormEvent) => {
     event.preventDefault();
     
-    if (!formData.id.trim() || !formData.password.trim()) {
-      setMessage({ type: 'error', text: 'Please enter both ID and password' });
+    // Validate form data
+    const validationError = validateForm(formData, {
+      id: [validators.required, (value) => validators.minLength(value, 3, 'User ID')],
+      password: [validators.required]
+    });
+
+    if (validationError) {
       return;
     }
 
-    setLoading(true);
-    setMessage(null);
+    await submitApi(
+      async () => {
+        // Create form data for DBSC login
+        const form = new FormData();
+        form.append('id', formData.id);
+        form.append('password', formData.password);
 
-    try {
-      // Create form data for DBSC login
-      const form = new FormData();
-      form.append('id', formData.id);
-      form.append('password', formData.password);
-
-      const response = await fetch('/api/dbsc', {
-        method: 'POST',
-        body: form,
-      });
-
-      if (response.ok) {
-        // DBSC will handle the redirect with Sec-Session-Registration header
-        // The browser will automatically handle the DBSC protocol
-        setMessage({ type: 'success', text: 'DBSC login initiated...' });
-        
-        // The browser should handle the redirect, but we can also redirect manually
-        setTimeout(() => {
-          window.location.href = '/';
-        }, 1000);
-      } else {
-        const result = await response.json();
-        setMessage({ type: 'error', text: result.error || 'DBSC login failed' });
+        return fetch('/api/dbsc', {
+          method: 'POST',
+          body: form,
+        });
+      },
+      {
+        onSuccess: () => {
+          // DBSC will handle the redirect with Sec-Session-Registration header
+          // The browser will automatically handle the DBSC protocol
+        },
+        redirectTo: ROUTES.HOME,
+        redirectDelay: 1000,
+        successMessage: 'DBSC login initiated...'
       }
-    } catch (error) {
-      console.error('DBSC login error:', error);
-      setMessage({ type: 'error', text: 'Network error occurred' });
-    } finally {
-      setLoading(false);
-    }
+    );
   };
 
 
@@ -79,7 +69,7 @@ export default function DBSCLoginPage() {
         <Box sx={{ mb: 3 }}>
           <Button
             component={Link}
-            href="/"
+            href={ROUTES.HOME}
             startIcon={<ArrowBack />}
             sx={{ mb: 2 }}
           >
@@ -92,6 +82,15 @@ export default function DBSCLoginPage() {
             Login with your existing credentials or passkey
           </Typography>
         </Box>
+
+        <Card sx={{ mb: 3, bgcolor: 'primary.light' }}>
+          <CardContent sx={{ textAlign: 'center' }}>
+            <LoginIcon sx={{ fontSize: 40, color: 'primary.contrastText', mb: 1 }} />
+            <Typography variant="h6" color="primary.contrastText">
+              DBSC Authentication
+            </Typography>
+          </CardContent>
+        </Card>
 
         {message && (
           <Alert severity={message.type} sx={{ mb: 3 }}>
@@ -108,6 +107,7 @@ export default function DBSCLoginPage() {
             margin="normal"
             required
             disabled={loading}
+            autoComplete="username"
             placeholder="Test Taro"
           />
           <TextField
@@ -119,6 +119,7 @@ export default function DBSCLoginPage() {
             margin="normal"
             required
             disabled={loading}
+            autoComplete="current-password"
             placeholder="!QYYIWUOEUDJOIJwedqfrfg2345"
           />
           <Button
@@ -132,6 +133,17 @@ export default function DBSCLoginPage() {
           >
             {loading ? 'Logging in with DBSC...' : 'Login with DBSC'}
           </Button>
+        </Box>
+
+        <Box sx={{ mt: 3, textAlign: 'center' }}>
+          <Typography variant="body2" color="text.secondary">
+            Don&apos;t have an account?{' '}
+            <Link href={ROUTES.REGISTER_PASSWORD} style={{ textDecoration: 'none' }}>
+              <Typography component="span" color="primary" sx={{ textDecoration: 'underline' }}>
+                Register here
+              </Typography>
+            </Link>
+          </Typography>
         </Box>
 
         <Typography variant="body2" color="text.secondary" sx={{ mt: 2, textAlign: 'center' }}>

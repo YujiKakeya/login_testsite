@@ -9,16 +9,6 @@ import Cookies from 'js-cookie';
 export default function Home() {
   const [cookieStatus, setCookieStatus] = useState<string>('NA');
   const [sessionId, setSessionId] = useState<string>('NA');
-  const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
-  const [sessionTimeoutMs, setSessionTimeoutMs] = useState<number>(30000);
-
-  useEffect(() => {
-    // Fetch session configuration on component mount
-    fetch('/api/session-config')
-      .then(res => res.json())
-      .then(data => setSessionTimeoutMs(data.timeoutMs))
-      .catch(() => setSessionTimeoutMs(30000)); // fallback to default
-  }, []);
 
   useEffect(() => {
     const checkCookie = () => {
@@ -27,50 +17,13 @@ export default function Home() {
       
       setCookieStatus(authorizedUser ?? 'NA');
       setSessionId(sessionIdCookie ?? 'NA');
-      
-      // Calculate remaining time from cookie expiration
-      if (authorizedUser) {
-        try {
-          // Get all cookies to find expiration info
-          const allCookies = document.cookie.split(';');
-          const authCookieEntry = allCookies.find(c => c.trim().startsWith('authorized_user='));
-          
-          if (authCookieEntry) {
-            // Since we can't directly read cookie expiration from client-side,
-            // we'll estimate based on when the cookie was likely set
-            // This is an approximation - in a real app you'd store creation time
-            const cookieCreationTime = localStorage.getItem('cookie_creation_time');
-            if (cookieCreationTime) {
-              const createdAt = parseInt(cookieCreationTime);
-              const expiresAt = createdAt + sessionTimeoutMs;
-              const remaining = Math.max(0, Math.floor((expiresAt - Date.now()) / 1000));
-              setRemainingSeconds(remaining);
-              
-              // Clear if expired
-              if (remaining <= 0) {
-                localStorage.removeItem('cookie_creation_time');
-              }
-            } else {
-              // If no creation time stored, estimate it was just created
-              const now = Date.now();
-              localStorage.setItem('cookie_creation_time', now.toString());
-              setRemainingSeconds(Math.floor(sessionTimeoutMs / 1000));
-            }
-          }
-        } catch {
-          setRemainingSeconds(null);
-        }
-      } else {
-        setRemainingSeconds(null);
-        localStorage.removeItem('cookie_creation_time');
-      }
     };
 
     checkCookie();
     const interval = setInterval(checkCookie, 1000);
 
     return () => clearInterval(interval);
-  }, [sessionTimeoutMs]);
+  }, []);
 
   const menuItems: Array<{
     title: string;
@@ -118,19 +71,25 @@ export default function Home() {
     {
       title: 'Login with Password (DBSC)',
       icon: <Security fontSize="large" />,
-      href: '/login/password-dbsc',
+      href: '/login/dbsc/password',
       color: 'info' as const,
     },
     {
       title: 'Login with Passkey (DBSC)',
       icon: <Security fontSize="large" />,
-      href: '/login/passkey-dbsc',
+      href: '/login/dbsc/passkey',
+      color: 'info' as const,
+    },
+    {
+      title: 'Conditional UI Login (DBSC)',
+      icon: <VpnKey fontSize="large" />,
+      href: '/login/dbsc/conditional',
       color: 'info' as const,
     },
     {
       title: 'Immediate Login (DBSC)',
       icon: <Security fontSize="large" />,
-      href: '/login/immediate-dbsc',
+      href: '/login/dbsc/immediate',
       color: 'info' as const,
     },
     {
@@ -174,14 +133,6 @@ export default function Home() {
           }}>
             Session ID: {sessionId}
           </Typography>
-          {remainingSeconds !== null && (
-            <Typography variant="h5" component="div" sx={{ 
-              color: remainingSeconds > 10 ? 'warning.main' : 'error.main',
-              fontWeight: 'medium'
-            }}>
-              Expires in: {remainingSeconds} seconds
-            </Typography>
-          )}
         </Box>
       </Box>
 

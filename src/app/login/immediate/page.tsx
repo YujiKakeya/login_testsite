@@ -137,7 +137,6 @@ export default function ImmediateLoginPage() {
             });
             
             // Session cookies are set by server response
-            localStorage.setItem('cookie_creation_time', Date.now().toString());
             setTimeout(() => router.push('/'), 1000);
           } else {
             setMessage({ 
@@ -192,7 +191,6 @@ export default function ImmediateLoginPage() {
             });
             
             // Session cookies are set by server response
-            localStorage.setItem('cookie_creation_time', Date.now().toString());
             setTimeout(() => router.push('/'), 1000);
           } else {
             // Passkey authentication failed - signal unknown credential
