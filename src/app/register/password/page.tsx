@@ -1,6 +1,5 @@
 'use client';
 
-import { useState } from 'react';
 import { 
   Container, 
   Paper, 
@@ -11,61 +10,52 @@ import {
   Alert, 
   CircularProgress 
 } from '@mui/material';
-import { ArrowBack } from '@mui/icons-material';
+import { ArrowBack, PersonAdd } from '@mui/icons-material';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { MessageType } from '@/lib/types';
+import { useFormState, useApiSubmission, validateForm, validators } from '@/lib/form-utils';
+import { API_ENDPOINTS, ROUTES, SUCCESS_MESSAGES } from '@/lib/constants';
+import { AuthCard } from '@/app/components/common';
 import { demoConfig } from '@/lib/demo-config';
+import type { RegistrationFormData } from '@/lib/types';
 
 export default function RegisterPassword() {
-  const [formData, setFormData] = useState({
+  const { formData, handleInputChange } = useFormState<RegistrationFormData>({
     id: '',
     password: '',
   });
-  const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState<MessageType>(null);
-  const router = useRouter();
-
-  const handleInputChange = (field: string) => (event: React.ChangeEvent<HTMLInputElement>) => {
-    setFormData(prev => ({
-      ...prev,
-      [field]: event.target.value,
-    }));
-  };
+  
+  const { loading, message, submitApi } = useApiSubmission();
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     
-    setLoading(true);
-    setMessage(null);
+    // Validate form data
+    const validationError = validateForm(formData, {
+      id: [validators.required, (value) => validators.minLength(value, 3, 'User ID')],
+      password: [validators.required, validators.password]
+    });
 
-    try {
-      const response = await fetch('/api/register', {
+    if (validationError) {
+      return;
+    }
+
+    await submitApi(
+      () => fetch(API_ENDPOINTS.REGISTER, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          id: formData.id,
-          password: formData.password,
+          ...formData,
           type: 'password',
         }),
-      });
-
-      const result = await response.json();
-
-      if (response.ok) {
-        setMessage({ type: 'success', text: 'Registration successful!' });
-        setFormData({ id: '', password: '' });
-        setTimeout(() => router.push('/'), 1500);
-      } else {
-        setMessage({ type: 'error', text: result.error || 'Registration failed' });
+      }),
+      {
+        successMessage: SUCCESS_MESSAGES.REGISTRATION_SUCCESS,
+        redirectTo: ROUTES.HOME,
+        redirectDelay: 1500
       }
-    } catch {
-      setMessage({ type: 'error', text: 'Network error occurred' });
-    } finally {
-      setLoading(false);
-    }
+    );
   };
 
   return (
@@ -74,7 +64,7 @@ export default function RegisterPassword() {
         <Box sx={{ mb: 3 }}>
           <Button
             component={Link}
-            href="/"
+            href={ROUTES.HOME}
             startIcon={<ArrowBack />}
             sx={{ mb: 2 }}
           >
@@ -87,6 +77,12 @@ export default function RegisterPassword() {
             Create a new account using traditional username and password
           </Typography>
         </Box>
+
+        <AuthCard 
+          icon={<PersonAdd sx={{ fontSize: 40 }} />}
+          title="Create New Account"
+          color="primary"
+        />
 
         {message && (
           <Alert severity={message.type} sx={{ mb: 3 }}>

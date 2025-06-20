@@ -9,14 +9,14 @@ import {
   Typography, 
   Box, 
   Alert, 
-  CircularProgress,
-  Card,
-  CardContent
+  CircularProgress
 } from '@mui/material';
 import { ArrowBack, Fingerprint } from '@mui/icons-material';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { signalUnknownCredential } from '@/lib/webauthn-utils';
+import { AuthCard } from '@/app/components/common';
+import { handleWebAuthnError, handleApiResponseError, createSuccessMessage } from '@/lib/error-utils';
 import { MessageType } from '@/lib/types';
 import { demoConfig } from '@/lib/demo-config';
 
@@ -46,20 +46,15 @@ export default function LoginPasskeyPage() {
       });
 
       if (!optionsResponse.ok) {
-        const error = await optionsResponse.json();
-        if (optionsResponse.status === 404) {
-          setMessage({ type: 'error', text: 'User not found. Please check your User ID.' });
-          return;
-        } else if (optionsResponse.status === 400 && error.error.includes('No passkey')) {
-          setMessage({ type: 'error', text: 'No passkey registered for this user. Please register a passkey first.' });
-          return;
-        }
-        throw new Error(error.error || 'Failed to get authentication options');
+        const errorMessage = await handleApiResponseError(optionsResponse);
+        setMessage(errorMessage);
+        return;
       }
 
       const options = await optionsResponse.json();
 
-      // Convert Base64URL strings to ArrayBuffers for WebAuthn API
+      // Convert server response format to WebAuthn API format
+      // Server sends data as arrays or objects with data arrays, but WebAuthn expects Uint8Arrays
       const processedOptions = {
         ...options,
         challenge: new Uint8Array(options.challenge.data || options.challenge),
@@ -74,7 +69,8 @@ export default function LoginPasskeyPage() {
         publicKey: processedOptions
       }) as PublicKeyCredential;
 
-      // Format the credential response for the server
+      // Convert WebAuthn credential response to JSON-serializable format for server
+      // ArrayBuffers need to be converted to arrays for JSON transmission
       const response = credential.response as AuthenticatorAssertionResponse;
       const authenticationResponse = {
         id: credential.id,
@@ -102,22 +98,18 @@ export default function LoginPasskeyPage() {
       const verificationResult = await verificationResponse.json();
 
       if (verificationResponse.ok && verificationResult.verified) {
-        setMessage({ type: 'success', text: 'Passkey login successful! Redirecting...' });
-        router.push('/');
+        setMessage(createSuccessMessage('Passkey login successful!', '/', 2000));
+        setTimeout(() => router.push('/'), 2000);
       } else {
-        // Authentication failed - signal unknown credential to browser
+        // Authentication failed - signal to browser that this credential is not recognized
+        // This helps improve future authentication UI by removing invalid credentials
         await signalUnknownCredential(credential.id);
-        setMessage({ type: 'error', text: verificationResult.error || 'Authentication verification failed' });
+        const errorMessage = await handleApiResponseError(verificationResponse);
+        setMessage(errorMessage);
       }
     } catch (error: any) {
-      console.error('Authentication error:', error);
-      if (error.name === 'NotAllowedError') {
-        setMessage({ type: 'error', text: 'Authentication was cancelled or not allowed' });
-      } else if (error.name === 'NotSupportedError') {
-        setMessage({ type: 'error', text: 'Passkey is not supported on this device/browser' });
-      } else {
-        setMessage({ type: 'error', text: error.message || 'Authentication failed' });
-      }
+      const errorMessage = handleWebAuthnError(error);
+      setMessage(errorMessage);
     } finally {
       setLoading(false);
     }
@@ -143,14 +135,11 @@ export default function LoginPasskeyPage() {
           </Typography>
         </Box>
 
-        <Card sx={{ mb: 3, bgcolor: 'secondary.light' }}>
-          <CardContent sx={{ textAlign: 'center' }}>
-            <Fingerprint sx={{ fontSize: 40, color: 'secondary.contrastText', mb: 1 }} />
-            <Typography variant="h6" color="secondary.contrastText">
-              Passwordless Authentication
-            </Typography>
-          </CardContent>
-        </Card>
+        <AuthCard 
+          icon={<Fingerprint sx={{ fontSize: 40 }} />}
+          title="Passwordless Authentication"
+          color="secondary"
+        />
 
         {message && (
           <Alert severity={message.type} sx={{ mb: 3 }}>

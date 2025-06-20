@@ -1,5 +1,17 @@
 'use client';
 
+/**
+ * Home Page - Authentication Demo Navigation
+ * 
+ * This page serves as the main navigation hub for the authentication demonstration.
+ * Features:
+ * - Real-time session monitoring (checks cookies every second)
+ * - Navigation to various authentication methods
+ * - Visual status display of current authentication state
+ * - Support for traditional password and modern passkey authentication
+ * - DBSC (Device-Bound Session Credentials) demonstration
+ */
+
 import React, { useEffect, useState } from 'react';
 import { Container, Typography, Card, CardContent, CardActions, Button, Box } from '@mui/material';
 import { Security, VpnKey, Login, Person, AdminPanelSettings, Group, Password, Bolt } from '@mui/icons-material';

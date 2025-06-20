@@ -8,15 +8,14 @@ import {
   Typography, 
   Box, 
   Alert, 
-  CircularProgress,
-  Card,
-  CardContent
+  CircularProgress
 } from '@mui/material';
 import { ArrowBack, Login as LoginIcon } from '@mui/icons-material';
 import Link from 'next/link';
 import { useFormState, useApiSubmission, validateForm, validators } from '@/lib/form-utils';
 import { API_ENDPOINTS, ROUTES } from '@/lib/constants';
 import { demoConfig } from '@/lib/demo-config';
+import { AuthCard } from '@/app/components/common';
 import type { LoginFormData } from '@/lib/types';
 
 export default function LoginPasswordPage() {
@@ -78,14 +77,11 @@ export default function LoginPasswordPage() {
           </Typography>
         </Box>
 
-        <Card sx={{ mb: 3, bgcolor: 'secondary.light' }}>
-          <CardContent sx={{ textAlign: 'center' }}>
-            <LoginIcon sx={{ fontSize: 40, color: 'secondary.contrastText', mb: 1 }} />
-            <Typography variant="h6" color="secondary.contrastText">
-              Traditional Authentication
-            </Typography>
-          </CardContent>
-        </Card>
+        <AuthCard 
+          icon={<LoginIcon sx={{ fontSize: 40 }} />}
+          title="Traditional Authentication"
+          color="secondary"
+        />
 
         {message && (
           <Alert severity={message.type} sx={{ mb: 3 }}>

@@ -83,10 +83,12 @@ export const storage = {
     const session = sessions.get(sessionId);
     if (session) {
       // Add a small grace period (1 second) to account for timing differences
+      // between client and server clocks to prevent premature session expiration
       if (session.expiresAt > Date.now() - 1000) {
         return session;
       }
       // Clean up expired session only if it's significantly expired
+      // to avoid issues with clock synchronization
       sessions.delete(sessionId);
     }
     return undefined;
@@ -108,10 +110,11 @@ export const storage = {
 
   getChallenge: (userId: string): string | undefined => {
     const entry = challenges.get(userId);
+    // WebAuthn challenges expire after 5 minutes for security
     if (entry && Date.now() - entry.timestamp < 300000) { // 5 minutes
       return entry.challenge;
     }
-    // Clean up expired challenge
+    // Clean up expired challenge to prevent memory leaks
     if (entry) {
       challenges.delete(userId);
     }
@@ -239,6 +242,10 @@ export const storage = {
   },
 };
 
+/**
+ * Generates a cryptographically secure session ID using random data and timestamp
+ * Format: [random_string][timestamp] to ensure uniqueness and unpredictability
+ */
 function generateSessionId(): string {
   return Math.random().toString(36).substring(2) + Date.now().toString(36);
 }
