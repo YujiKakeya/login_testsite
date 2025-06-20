@@ -4,9 +4,14 @@ import { verifyChallenge, verifyOrigin, verifyType } from '@/lib/webauthn-utils'
 import { webAuthnConfig } from '@/lib/webauthn-config';
 import { createAuthenticatedResponse } from '@/lib/session-utils';
 import { handleApiError } from '@/lib/api-utils';
+import { handleDbscFlow } from '@/lib/dbsc';
 
 export async function POST(request: NextRequest) {
   try {
+    // Check if this is a DBSC request via query parameter
+    const url = new URL(request.url);
+    const isDbsc = url.searchParams.has('dbsc') || url.searchParams.get('type') === 'dbsc';
+
     const { authenticationResponse, immediateSessionId, conditionalSessionId } = await request.json();
 
     if (!authenticationResponse) {
@@ -90,15 +95,29 @@ export async function POST(request: NextRequest) {
     // Clear the specific challenge that was used
     storage.clearChallenge(challengeKey);
 
-    // Create authenticated response with session and cookies
-    return createAuthenticatedResponse(
-      {
-        verified: true,
-        userId: foundUser.id,
-        message: 'Authentication successful',
-      },
-      foundUser.id
-    );
+    if (isDbsc) {
+      // DBSC flow: use common handler
+      const { sessionRegistration } = handleDbscFlow(foundUser.id, 'webauthn');
+
+      // Return DBSC response with Sec-Session-Registration header
+      const response = NextResponse.json({ 
+        success: true, 
+        message: 'WebAuthn DBSC authentication initiated',
+        redirect: '/'
+      });
+      response.headers.set('Sec-Session-Registration', sessionRegistration);
+      return response;
+    } else {
+      // Normal WebAuthn login flow: create session and cookies
+      return createAuthenticatedResponse(
+        {
+          verified: true,
+          userId: foundUser.id,
+          message: 'Authentication successful',
+        },
+        foundUser.id
+      );
+    }
   } catch (error) {
     return handleApiError(error, 'WebAuthn authentication verify');
   }

@@ -53,7 +53,7 @@ export default function LoginPasswordPage() {
           // Login successful
         },
         redirectTo: ROUTES.HOME,
-        redirectDelay: 500 // ブラウザがパスワード保存を認識するために少し遅延
+        redirectDelay: 2000 // 成功時のリダイレクトを2秒待つ
       }
     );
   };

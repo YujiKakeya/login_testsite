@@ -9,7 +9,7 @@ export async function POST(request: NextRequest) {
   try {
     const url = new URL(request.url);
     const dbscToken = url.searchParams.get('dbsc');
-    
+
     if (!dbscToken) {
       console.error('[DBSC] Missing dbsc parameter');
       return NextResponse.json({ error: 'Missing dbsc parameter' }, { status: 400 });
@@ -41,11 +41,18 @@ export async function POST(request: NextRequest) {
 
     // Create DBSC response
     const responsePayload = createDBSCResponse(userData, dbscToken);
-    
+
     // Set cookie with user ID and session ID like other login methods
     const cookieStore = await cookies();
     const originUrl = new URL(webAuthnConfig.origin);
-    cookieStore.set('authorized_user', `${userData.userid}:${sessionId}`, {
+    cookieStore.set('authorized_user', userData.userid, {
+      maxAge: getSessionTimeoutSeconds(),
+      httpOnly: false,
+      sameSite: 'lax',
+      domain: originUrl.hostname,
+      path: '/',
+    });
+    cookieStore.set('session_id', sessionId, {
       maxAge: getSessionTimeoutSeconds(),
       httpOnly: false,
       sameSite: 'lax',

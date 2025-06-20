@@ -56,14 +56,20 @@ export async function POST(request: NextRequest) {
       const sessionId = storage.createSession(userData.userid);
       const cookieStore = await cookies();
       const originUrl = new URL(webAuthnConfig.origin);
-      cookieStore.set('authorized_user', `${userData.userid}:${sessionId}`, {
-        maxAge: getSessionTimeoutSeconds(),
-        httpOnly: false,
-        sameSite: 'lax',
-        domain: originUrl.hostname,
-        path: '/',
-      });
-
+    cookieStore.set('authorized_user', userData.userid, {
+      maxAge: getSessionTimeoutSeconds(),
+      httpOnly: false,
+      sameSite: 'lax',
+      domain: originUrl.hostname,
+      path: '/',
+    });
+    cookieStore.set('session_id', sessionId, {
+      maxAge: getSessionTimeoutSeconds(),
+      httpOnly: false,
+      sameSite: 'lax',
+      domain: originUrl.hostname,
+      path: '/',
+    });
       return NextResponse.json(responsePayload);
     }
   } catch (error) {

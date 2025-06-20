@@ -8,8 +8,7 @@ import {
 import { createAuthenticatedResponse } from '@/lib/session-utils';
 import { validateLoginRequest } from '@/lib/validation-schemas';
 import { SUCCESS_MESSAGES, HTTP_STATUS } from '@/lib/constants';
-import { generateRandomValue } from '@/lib/dbsc';
-import { storage } from '@/lib/storage';
+import { handleDbscFlow } from '@/lib/dbsc';
 import type { LoginFormData } from '@/lib/types';
 
 export async function POST(request: NextRequest) {
@@ -37,14 +36,8 @@ export async function POST(request: NextRequest) {
     }
 
     if (isDbsc) {
-      // DBSC flow: generate session registration
-      const dbscToken = generateRandomValue();
-      const challenge = generateRandomValue();
-      const sessionRegistration = `(RS256);challenge="${challenge}";path="/api/dbsc/registration?dbsc=${dbscToken}";authorization="test"`;
-
-      // Save the DBSC data in storage
-      storage.setDbscToken(dbscToken, id);
-      storage.setDbscChallenge(dbscToken, challenge);
+      // DBSC flow: use common handler
+      const { sessionRegistration } = handleDbscFlow(id, 'password');
 
       // Return DBSC response with Sec-Session-Registration header
       const response = NextResponse.json({ 

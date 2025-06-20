@@ -161,3 +161,31 @@ export function createDBSCResponse(_userData: { userid: string; password: string
     }]
   };
 }
+
+// Common DBSC handler function
+export function handleDbscFlow(userId: string, authType: 'password' | 'webauthn') {
+  // Generate DBSC token and challenge
+  const dbscToken = generateRandomValue();
+  const challenge = generateRandomValue();
+  
+  // Determine the correct registration path based on auth type
+  const registrationPath = authType === 'webauthn' 
+    ? `/api/webauthn/dbsc/registration?dbsc=${dbscToken}`
+    : `/api/dbsc/registration?dbsc=${dbscToken}`;
+  
+  const sessionRegistration = `(RS256);challenge="${challenge}";path="${registrationPath}";authorization="test"`;
+
+  // Import storage dynamically to avoid circular dependencies
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { storage } = require('./storage');
+  
+  // Save the DBSC data in storage
+  storage.setDbscToken(dbscToken, userId);
+  storage.setDbscChallenge(dbscToken, challenge);
+
+  return {
+    dbscToken,
+    challenge,
+    sessionRegistration
+  };
+}
