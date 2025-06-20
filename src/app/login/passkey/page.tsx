@@ -18,6 +18,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { signalUnknownCredential } from '@/lib/webauthn-utils';
 import { MessageType } from '@/lib/types';
+import { demoConfig } from '@/lib/demo-config';
 
 export default function LoginPasskeyPage() {
   const [userId, setUserId] = useState('');
@@ -167,6 +168,7 @@ export default function LoginPasskeyPage() {
             required
             disabled={loading}
             helperText="Enter your User ID to authenticate with passkey"
+            placeholder={demoConfig.placeholders.userId}
           />
           <Button
             onClick={handlePasskeyLogin}

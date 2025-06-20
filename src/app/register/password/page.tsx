@@ -15,6 +15,7 @@ import { ArrowBack } from '@mui/icons-material';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { MessageType } from '@/lib/types';
+import { demoConfig } from '@/lib/demo-config';
 
 export default function RegisterPassword() {
   const [formData, setFormData] = useState({
@@ -102,6 +103,7 @@ export default function RegisterPassword() {
             margin="normal"
             required
             disabled={loading}
+            placeholder={demoConfig.placeholders.userId}
           />
           <TextField
             fullWidth
@@ -113,6 +115,7 @@ export default function RegisterPassword() {
             margin="normal"
             required
             disabled={loading}
+            placeholder={demoConfig.placeholders.password}
           />
           <Button
             type="submit"

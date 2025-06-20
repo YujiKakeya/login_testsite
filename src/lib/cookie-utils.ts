@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getSessionTimeoutMs } from './session-config';
+import { webAuthnConfig } from './webauthn-config';
 
 // Cookie configuration constants
 export const COOKIE_NAMES = {
@@ -7,25 +8,31 @@ export const COOKIE_NAMES = {
   SESSION_ID: 'session_id'
 } as const;
 
-// Cookie options
-export const COOKIE_OPTIONS = {
-  httpOnly: false, // Accessible from JavaScript as per requirements
-  secure: false,   // Not required for localhost development
-  sameSite: 'lax' as const,
-  path: '/'
-} as const;
+// Cookie options factory function to get domain from config
+export function getCookieOptions() {
+  const originUrl = new URL(webAuthnConfig.origin);
+  return {
+    httpOnly: false, // Accessible from JavaScript as per requirements
+    secure: originUrl.protocol === 'https:',
+    sameSite: 'lax' as const,
+    path: '/',
+    domain: originUrl.hostname
+  } as const;
+}
 
 // Create cookie string with expiration
 export function createCookieString(name: string, value: string, maxAgeMs?: number): string {
   const maxAge = maxAgeMs || getSessionTimeoutMs();
   const expires = new Date(Date.now() + maxAge).toUTCString();
+  const cookieOptions = getCookieOptions();
   
   return [
     `${name}=${value}`,
     `Max-Age=${Math.floor(maxAge / 1000)}`,
     `Expires=${expires}`,
-    `Path=${COOKIE_OPTIONS.path}`,
-    `SameSite=${COOKIE_OPTIONS.sameSite}`
+    `Path=${cookieOptions.path}`,
+    `SameSite=${cookieOptions.sameSite}`,
+    `Domain=${cookieOptions.domain}`
   ].join('; ');
 }
 
@@ -36,16 +43,17 @@ export function setAuthCookies(
   sessionId: string
 ): NextResponse {
   const maxAgeMs = getSessionTimeoutMs();
+  const cookieOptions = getCookieOptions();
   
   // Set authorized_user cookie
   response.cookies.set(COOKIE_NAMES.AUTHORIZED_USER, userId, {
-    ...COOKIE_OPTIONS,
+    ...cookieOptions,
     maxAge: Math.floor(maxAgeMs / 1000)
   });
   
   // Set session_id cookie
   response.cookies.set(COOKIE_NAMES.SESSION_ID, sessionId, {
-    ...COOKIE_OPTIONS,
+    ...cookieOptions,
     maxAge: Math.floor(maxAgeMs / 1000)
   });
   
@@ -54,13 +62,15 @@ export function setAuthCookies(
 
 // Clear authentication cookies
 export function clearAuthCookies(response: NextResponse): NextResponse {
+  const cookieOptions = getCookieOptions();
+  
   response.cookies.set(COOKIE_NAMES.AUTHORIZED_USER, '', {
-    ...COOKIE_OPTIONS,
+    ...cookieOptions,
     maxAge: 0
   });
   
   response.cookies.set(COOKIE_NAMES.SESSION_ID, '', {
-    ...COOKIE_OPTIONS,
+    ...cookieOptions,
     maxAge: 0
   });
   

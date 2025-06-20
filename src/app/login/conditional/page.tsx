@@ -19,6 +19,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { signalUnknownCredential } from '@/lib/webauthn-utils';
 import { MessageType } from '@/lib/types';
+import { demoConfig } from '@/lib/demo-config';
 
 export default function ConditionalLoginPage() {
   const [loading, setLoading] = useState(false);
@@ -262,7 +263,7 @@ export default function ConditionalLoginPage() {
             onChange={(e) => setUsername(e.target.value)}
             disabled={loading}
             autoComplete="username webauthn"
-            placeholder="Start typing or look for passkey suggestions..."
+            placeholder={demoConfig.placeholders.userId}
             sx={{ mb: 2 }}
           />
           

@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { verifySessionJWT, createDBSCResponse, generateRandomValue } from '@/lib/dbsc';
+import { storage } from '@/lib/storage';
+import { getSessionTimeoutSeconds } from '@/lib/session-config';
+import { webAuthnConfig } from '@/lib/webauthn-config';
 
 export async function POST(request: NextRequest) {
   try {
@@ -31,18 +34,22 @@ export async function POST(request: NextRequest) {
 
     // Generate user token
     const userToken = generateRandomValue();
-    userData.setUserToken(userToken);
+    storage.setDbscUserToken(dbscToken, userToken);
+
+    // Create session in storage like other login methods
+    const sessionId = storage.createSession(userData.userid);
 
     // Create DBSC response
     const responsePayload = createDBSCResponse(userData, dbscToken);
     
-    // Set cookie
+    // Set cookie with user ID and session ID like other login methods
     const cookieStore = await cookies();
-    cookieStore.set('authorized_user', userToken, {
-      maxAge: 30, // 30 seconds
+    const originUrl = new URL(webAuthnConfig.origin);
+    cookieStore.set('authorized_user', `${userData.userid}:${sessionId}`, {
+      maxAge: getSessionTimeoutSeconds(),
       httpOnly: false,
       sameSite: 'lax',
-      domain: 'localhost',
+      domain: originUrl.hostname,
       path: '/',
     });
 

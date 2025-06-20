@@ -15,6 +15,7 @@ import { ArrowBack, Fingerprint } from '@mui/icons-material';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { MessageType } from '@/lib/types';
+import { demoConfig } from '@/lib/demo-config';
 // Using native navigator.credentials API
 
 export default function RegisterPasskey() {
@@ -154,6 +155,7 @@ export default function RegisterPasskey() {
             required
             disabled={loading}
             helperText="Choose a unique identifier for your account"
+            placeholder={demoConfig.placeholders.userId}
           />
           <Button
             type="submit"

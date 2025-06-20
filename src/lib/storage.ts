@@ -3,6 +3,7 @@
 
 import { hashPassword } from './auth';
 import { getSessionTimeoutMs } from './session-config';
+import { demoConfig } from './demo-config';
 
 export interface User {
   id: string;
@@ -15,6 +16,11 @@ export interface User {
     credentialBackedUp: boolean;
     transports?: string[];
   }[];
+  // DBSC-related fields
+  dbscToken?: string | null;
+  userToken?: string | null;
+  publicKey?: unknown;
+  challenge?: string | null;
 }
 
 export interface Session {
@@ -28,6 +34,7 @@ export interface Session {
 const users = new Map<string, User>();
 const sessions = new Map<string, Session>();
 const challenges = new Map<string, { challenge: string; timestamp: number }>();
+const dbscTokens = new Map<string, string>(); // Map dbscToken -> userId
 
 export const storage = {
   // User management
@@ -113,14 +120,122 @@ export const storage = {
   clearChallenge: (userId: string): void => {
     challenges.delete(userId);
   },
+
+  // DBSC token management
+  setDbscToken: (dbscToken: string, userId: string): void => {
+    dbscTokens.set(dbscToken, userId);
+    // Also update the user object with DBSC fields
+    const user = users.get(userId);
+    if (user) {
+      user.dbscToken = dbscToken;
+    }
+  },
+
+  getDbscToken: (dbscToken: string): string | undefined => {
+    return dbscTokens.get(dbscToken);
+  },
+
+  removeDbscToken: (dbscToken: string): void => {
+    const userId = dbscTokens.get(dbscToken);
+    if (userId) {
+      dbscTokens.delete(dbscToken);
+      // Clear DBSC fields from user object
+      const user = users.get(userId);
+      if (user) {
+        user.dbscToken = null;
+        user.userToken = null;
+        user.challenge = null;
+        user.publicKey = null;
+      }
+    }
+  },
+
+  // DBSC challenge management
+  setDbscChallenge: (dbscToken: string, challenge: string): void => {
+    const userId = dbscTokens.get(dbscToken);
+    if (userId) {
+      const user = users.get(userId);
+      if (user) {
+        user.challenge = challenge;
+      }
+    }
+  },
+
+  getDbscChallenge: (dbscToken: string): string | undefined => {
+    const userId = dbscTokens.get(dbscToken);
+    if (userId) {
+      const user = users.get(userId);
+      return user?.challenge || undefined;
+    }
+    return undefined;
+  },
+
+  // DBSC user token management
+  setDbscUserToken: (dbscToken: string, userToken: string): void => {
+    const userId = dbscTokens.get(dbscToken);
+    if (userId) {
+      const user = users.get(userId);
+      if (user) {
+        user.userToken = userToken;
+      }
+    }
+  },
+
+  getDbscUserToken: (dbscToken: string): string | undefined => {
+    const userId = dbscTokens.get(dbscToken);
+    if (userId) {
+      const user = users.get(userId);
+      return user?.userToken || undefined;
+    }
+    return undefined;
+  },
+
+  // DBSC public key management
+  setDbscPublicKey: (dbscToken: string, publicKey: unknown): void => {
+    const userId = dbscTokens.get(dbscToken);
+    if (userId) {
+      const user = users.get(userId);
+      if (user) {
+        user.publicKey = publicKey;
+      }
+    }
+  },
+
+  getDbscPublicKey: (dbscToken: string): unknown => {
+    const userId = dbscTokens.get(dbscToken);
+    if (userId) {
+      const user = users.get(userId);
+      return user?.publicKey || null;
+    }
+    return null;
+  },
+
+  // Get DBSC user data (similar to dbscDatabase[token])
+  getDbscUserData: (dbscToken: string): { userid: string; password: string; dbscToken: string | null; userToken: string | null; publicKey: unknown; challenge: string | null } | undefined => {
+    const userId = dbscTokens.get(dbscToken);
+    if (userId) {
+      const user = users.get(userId);
+      if (user && user.password) {
+        return {
+          userid: userId,
+          password: user.password,
+          dbscToken: user.dbscToken || null,
+          userToken: user.userToken || null,
+          publicKey: user.publicKey || null,
+          challenge: user.challenge || null
+        };
+      }
+    }
+    return undefined;
+  },
 };
 
 function generateSessionId(): string {
   return Math.random().toString(36).substring(2) + Date.now().toString(36);
 }
 
-// Initialize with default admin user
+// Initialize with default demo user from config
 storage.createUser({
-  id: 'admin@macnica.co.jp',
-  password: hashPassword('password')
+  id: demoConfig.defaultUser.id,
+  password: hashPassword(demoConfig.defaultUser.password)
 });

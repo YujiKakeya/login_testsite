@@ -1,5 +1,7 @@
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
+import { getSessionTimeoutSeconds } from './session-config';
+import { webAuthnConfig } from './webauthn-config';
 
 export interface UserData {
   dbscToken: string | null;
@@ -57,12 +59,11 @@ export function generateRandomValue(length: number = 8): string {
   return crypto.randomBytes(length).toString('base64url').replaceAll('-', '1').replaceAll('_', '2');
 }
 
-// In-memory storage for DBSC sessions (use proper database in production)
-export const dbscDatabase: { [key: string]: DBSCUserData } = {};
+// DBSC database is now integrated into storage.ts
 
 export interface DBSCVerificationResult {
   success: boolean;
-  userData?: DBSCUserData;
+  userData?: { userid: string; password: string; dbscToken: string | null; userToken: string | null; publicKey: unknown; challenge: string | null };
   error?: string;
 }
 
@@ -71,14 +72,18 @@ export function verifySessionJWT(
   sessionResponseJWT: string
 ): DBSCVerificationResult {
   try {
+    // Import storage dynamically to avoid circular dependencies
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { storage } = require('./storage');
+
     // Retrieve the userdata for this session
-    const userData = dbscDatabase[dbscToken];
+    const userData = storage.getDbscUserData(dbscToken);
     if (!userData) {
       return { success: false, error: 'UserData not found for DBSC token' };
     }
 
     // Retrieve the stored challenge for this session
-    const storedChallenge = userData.getChallenge();
+    const storedChallenge = userData.challenge;
     if (!storedChallenge) {
       return { success: false, error: 'No challenge found for this session' };
     }
@@ -95,7 +100,7 @@ export function verifySessionJWT(
     }
 
     let publicKey;
-    if (userData.getPublicKey() === null) {
+    if (userData.publicKey === null) {
       // Get the public key from the JWT payload (registration)
       const key = {
         key: payload.key,
@@ -103,10 +108,10 @@ export function verifySessionJWT(
       };
 
       publicKey = crypto.createPublicKey(key);
-      userData.setPublicKey(key);
+      storage.setDbscPublicKey(dbscToken, key);
     } else {
       // Use the public key stored in the user database (refresh)
-      publicKey = crypto.createPublicKey(userData.getPublicKey() as string);
+      publicKey = crypto.createPublicKey(userData.publicKey as string);
     }
 
     // Verify the JWT using the public key
@@ -125,17 +130,17 @@ export function verifySessionJWT(
   }
 }
 
-export function createDBSCResponse(userData: DBSCUserData, dbscToken: string) {
-  const COOKIE_MAX_AGE = 30; // 30 seconds
-  const DOMAIN = 'localhost';
-  const SCHEMA = 'http';
+export function createDBSCResponse(_userData: { userid: string; password: string; dbscToken: string | null; userToken: string | null; publicKey: unknown; challenge: string | null }, dbscToken: string) {
+  const COOKIE_MAX_AGE = getSessionTimeoutSeconds();
+  const originUrl = new URL(webAuthnConfig.origin);
+  const DOMAIN = originUrl.hostname;
 
   return {
     session_identifier: dbscToken,
     refresh_url: `/api/dbsc/refresh?dbsc=${dbscToken}`,
     defer_requests: true,
     scope: {
-      origin: `${SCHEMA}://${DOMAIN}:3000`,
+      origin: webAuthnConfig.origin,
       scope_specification: [
         {
           type: 'include',
@@ -147,6 +152,11 @@ export function createDBSCResponse(userData: DBSCUserData, dbscToken: string) {
     credentials: [{
       type: 'cookie',
       name: 'authorized_user',
+      attributes: `Domain=${DOMAIN}; Path=/; SameSite=Lax; Max-Age=${COOKIE_MAX_AGE};`,
+    },
+    {
+      type: 'cookie',
+      name: 'session_id',
       attributes: `Domain=${DOMAIN}; Path=/; SameSite=Lax; Max-Age=${COOKIE_MAX_AGE};`,
     }]
   };

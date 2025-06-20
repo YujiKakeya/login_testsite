@@ -16,6 +16,7 @@ import { ArrowBack, Login as LoginIcon } from '@mui/icons-material';
 import Link from 'next/link';
 import { useFormState, useApiSubmission, validateForm, validators } from '@/lib/form-utils';
 import { ROUTES } from '@/lib/constants';
+import { demoConfig } from '@/lib/demo-config';
 import type { LoginFormData } from '@/lib/types';
 export default function DBSCLoginPage() {
   const { formData, handleInputChange } = useFormState<LoginFormData>({
@@ -39,24 +40,20 @@ export default function DBSCLoginPage() {
     }
 
     await submitApi(
-      async () => {
-        // Create form data for DBSC login
-        const form = new FormData();
-        form.append('id', formData.id);
-        form.append('password', formData.password);
-
-        return fetch('/api/dbsc', {
-          method: 'POST',
-          body: form,
-        });
-      },
+      () => fetch('/api/login?type=dbsc', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(formData),
+      }),
       {
         onSuccess: () => {
           // DBSC will handle the redirect with Sec-Session-Registration header
           // The browser will automatically handle the DBSC protocol
         },
         redirectTo: ROUTES.HOME,
-        redirectDelay: 1000,
+        redirectDelay: 500, // 通常ログインと同じ遅延時間に統一
         successMessage: 'DBSC login initiated...'
       }
     );
@@ -108,7 +105,7 @@ export default function DBSCLoginPage() {
             required
             disabled={loading}
             autoComplete="username"
-            placeholder="Test Taro"
+            placeholder={demoConfig.placeholders.userId}
           />
           <TextField
             fullWidth
@@ -120,7 +117,7 @@ export default function DBSCLoginPage() {
             required
             disabled={loading}
             autoComplete="current-password"
-            placeholder="!QYYIWUOEUDJOIJwedqfrfg2345"
+            placeholder={demoConfig.placeholders.password}
           />
           <Button
             type="submit"

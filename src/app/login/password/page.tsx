@@ -16,6 +16,7 @@ import { ArrowBack, Login as LoginIcon } from '@mui/icons-material';
 import Link from 'next/link';
 import { useFormState, useApiSubmission, validateForm, validators } from '@/lib/form-utils';
 import { API_ENDPOINTS, ROUTES } from '@/lib/constants';
+import { demoConfig } from '@/lib/demo-config';
 import type { LoginFormData } from '@/lib/types';
 
 export default function LoginPasswordPage() {
@@ -102,6 +103,7 @@ export default function LoginPasswordPage() {
             required
             disabled={loading}
             autoComplete="username"
+            placeholder={demoConfig.placeholders.userId}
           />
           <TextField
             fullWidth
@@ -113,6 +115,7 @@ export default function LoginPasswordPage() {
             required
             disabled={loading}
             autoComplete="current-password"
+            placeholder={demoConfig.placeholders.password}
           />
           <Button
             type="submit"

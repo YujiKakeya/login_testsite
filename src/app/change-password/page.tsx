@@ -16,6 +16,7 @@ import {
 import { ArrowBack, Lock } from '@mui/icons-material';
 import Link from 'next/link';
 import { MessageType } from '@/lib/types';
+import { demoConfig } from '@/lib/demo-config';
 
 export default function ChangePasswordPage() {
   const [username, setUsername] = useState('');
@@ -127,6 +128,7 @@ export default function ChangePasswordPage() {
             margin="normal"
             required
             disabled={submitting}
+            placeholder={demoConfig.placeholders.userId}
           />
           <TextField
             fullWidth
@@ -138,6 +140,7 @@ export default function ChangePasswordPage() {
             margin="normal"
             required
             disabled={submitting}
+            placeholder={demoConfig.placeholders.password}
           />
           <TextField
             fullWidth
@@ -149,6 +152,7 @@ export default function ChangePasswordPage() {
             margin="normal"
             required
             disabled={submitting}
+            placeholder={demoConfig.placeholders.password}
           />
           <TextField
             fullWidth

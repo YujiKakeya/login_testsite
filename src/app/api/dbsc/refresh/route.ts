@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
-import { verifySessionJWT, createDBSCResponse, generateRandomValue, dbscDatabase } from '@/lib/dbsc';
+import { verifySessionJWT, createDBSCResponse, generateRandomValue } from '@/lib/dbsc';
+import { storage } from '@/lib/storage';
+import { getSessionTimeoutSeconds } from '@/lib/session-config';
+import { webAuthnConfig } from '@/lib/webauthn-config';
 
 export async function POST(request: NextRequest) {
   try {
@@ -16,7 +19,7 @@ export async function POST(request: NextRequest) {
     
     if (!sessionResponseJWT) {
       // No JWT provided - send new challenge
-      const userData = dbscDatabase[dbscToken];
+      const userData = storage.getDbscUserData(dbscToken);
       if (!userData) {
         console.error('[DBSC] UserData not found for dbsc token');
         return NextResponse.json({ error: 'UserData not found' }, { status: 400 });
@@ -24,7 +27,7 @@ export async function POST(request: NextRequest) {
 
       // Generate a new challenge and set it in the response header
       const newChallenge = generateRandomValue();
-      userData.setChallenge(newChallenge);
+      storage.setDbscChallenge(dbscToken, newChallenge);
       
       const response = NextResponse.json({ error: 'Authentication required' }, { status: 401 });
       response.headers.set('Sec-Session-Challenge', `"${newChallenge}";id="${dbscToken}"`);
@@ -44,18 +47,20 @@ export async function POST(request: NextRequest) {
 
       // Generate new user token
       const userToken = generateRandomValue();
-      userData.setUserToken(userToken);
+      storage.setDbscUserToken(dbscToken, userToken);
 
       // Create DBSC response
       const responsePayload = createDBSCResponse(userData, dbscToken);
       
-      // Set cookie
+      // Set cookie with user ID and session ID like other login methods
+      const sessionId = storage.createSession(userData.userid);
       const cookieStore = await cookies();
-      cookieStore.set('authorized_user', userToken, {
-        maxAge: 30, // 30 seconds
+      const originUrl = new URL(webAuthnConfig.origin);
+      cookieStore.set('authorized_user', `${userData.userid}:${sessionId}`, {
+        maxAge: getSessionTimeoutSeconds(),
         httpOnly: false,
         sameSite: 'lax',
-        domain: 'localhost',
+        domain: originUrl.hostname,
         path: '/',
       });
 
