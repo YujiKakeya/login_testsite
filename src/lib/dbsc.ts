@@ -163,15 +163,13 @@ export function createDBSCResponse(_userData: { userid: string; password: string
 }
 
 // Common DBSC handler function
-export function handleDbscFlow(userId: string, authType: 'password' | 'webauthn') {
+export function handleDbscFlow(userId: string) {
   // Generate DBSC token and challenge
   const dbscToken = generateRandomValue();
   const challenge = generateRandomValue();
   
-  // Determine the correct registration path based on auth type
-  const registrationPath = authType === 'webauthn' 
-    ? `/api/webauthn/dbsc/registration?dbsc=${dbscToken}`
-    : `/api/dbsc/registration?dbsc=${dbscToken}`;
+  // Use unified DBSC registration path regardless of auth type
+  const registrationPath = `/api/dbsc/registration?dbsc=${dbscToken}`;
   
   const sessionRegistration = `(RS256);challenge="${challenge}";path="${registrationPath}";authorization="test"`;
 

@@ -4,6 +4,7 @@
 import { hashPassword } from './auth';
 import { getSessionTimeoutMs } from './session-config';
 import { demoConfig } from './demo-config';
+import { getDbscTokenTimeoutMs } from './dbsc-config';
 
 export interface User {
   id: string;
@@ -34,7 +35,7 @@ export interface Session {
 const users = new Map<string, User>();
 const sessions = new Map<string, Session>();
 const challenges = new Map<string, { challenge: string; timestamp: number }>();
-const dbscTokens = new Map<string, string>(); // Map dbscToken -> userId
+const dbscTokens = new Map<string, { userId: string; timestamp: number }>(); // Map dbscToken -> {userId, timestamp}
 
 export const storage = {
   // User management
@@ -123,7 +124,7 @@ export const storage = {
 
   // DBSC token management
   setDbscToken: (dbscToken: string, userId: string): void => {
-    dbscTokens.set(dbscToken, userId);
+    dbscTokens.set(dbscToken, { userId, timestamp: Date.now() });
     // Also update the user object with DBSC fields
     const user = users.get(userId);
     if (user) {
@@ -132,15 +133,23 @@ export const storage = {
   },
 
   getDbscToken: (dbscToken: string): string | undefined => {
-    return dbscTokens.get(dbscToken);
+    const entry = dbscTokens.get(dbscToken);
+    if (entry && Date.now() - entry.timestamp < getDbscTokenTimeoutMs()) {
+      return entry.userId;
+    }
+    // Clean up expired token
+    if (entry) {
+      storage.removeDbscToken(dbscToken);
+    }
+    return undefined;
   },
 
   removeDbscToken: (dbscToken: string): void => {
-    const userId = dbscTokens.get(dbscToken);
-    if (userId) {
+    const entry = dbscTokens.get(dbscToken);
+    if (entry) {
       dbscTokens.delete(dbscToken);
       // Clear DBSC fields from user object
-      const user = users.get(userId);
+      const user = users.get(entry.userId);
       if (user) {
         user.dbscToken = null;
         user.userToken = null;
@@ -152,7 +161,7 @@ export const storage = {
 
   // DBSC challenge management
   setDbscChallenge: (dbscToken: string, challenge: string): void => {
-    const userId = dbscTokens.get(dbscToken);
+    const userId = storage.getDbscToken(dbscToken);
     if (userId) {
       const user = users.get(userId);
       if (user) {
@@ -162,7 +171,7 @@ export const storage = {
   },
 
   getDbscChallenge: (dbscToken: string): string | undefined => {
-    const userId = dbscTokens.get(dbscToken);
+    const userId = storage.getDbscToken(dbscToken);
     if (userId) {
       const user = users.get(userId);
       return user?.challenge || undefined;
@@ -172,7 +181,7 @@ export const storage = {
 
   // DBSC user token management
   setDbscUserToken: (dbscToken: string, userToken: string): void => {
-    const userId = dbscTokens.get(dbscToken);
+    const userId = storage.getDbscToken(dbscToken);
     if (userId) {
       const user = users.get(userId);
       if (user) {
@@ -182,7 +191,7 @@ export const storage = {
   },
 
   getDbscUserToken: (dbscToken: string): string | undefined => {
-    const userId = dbscTokens.get(dbscToken);
+    const userId = storage.getDbscToken(dbscToken);
     if (userId) {
       const user = users.get(userId);
       return user?.userToken || undefined;
@@ -192,7 +201,7 @@ export const storage = {
 
   // DBSC public key management
   setDbscPublicKey: (dbscToken: string, publicKey: unknown): void => {
-    const userId = dbscTokens.get(dbscToken);
+    const userId = storage.getDbscToken(dbscToken);
     if (userId) {
       const user = users.get(userId);
       if (user) {
@@ -202,7 +211,7 @@ export const storage = {
   },
 
   getDbscPublicKey: (dbscToken: string): unknown => {
-    const userId = dbscTokens.get(dbscToken);
+    const userId = storage.getDbscToken(dbscToken);
     if (userId) {
       const user = users.get(userId);
       return user?.publicKey || null;
@@ -212,7 +221,7 @@ export const storage = {
 
   // Get DBSC user data (similar to dbscDatabase[token])
   getDbscUserData: (dbscToken: string): { userid: string; password: string; dbscToken: string | null; userToken: string | null; publicKey: unknown; challenge: string | null } | undefined => {
-    const userId = dbscTokens.get(dbscToken);
+    const userId = storage.getDbscToken(dbscToken);
     if (userId) {
       const user = users.get(userId);
       if (user && user.password) {

@@ -97,7 +97,7 @@ export async function POST(request: NextRequest) {
 
     if (isDbsc) {
       // DBSC flow: use common handler
-      const { sessionRegistration } = handleDbscFlow(foundUser.id, 'webauthn');
+      const { sessionRegistration } = handleDbscFlow(foundUser.id);
 
       // Return DBSC response with Sec-Session-Registration header
       const response = NextResponse.json({ 
