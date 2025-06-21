@@ -32,7 +32,7 @@ describe('demo-config utilities', () => {
       jest.resetModules()
       const { demoConfig: freshConfig } = require('../../src/lib/demo-config')
       
-      expect(freshConfig.defaultUser.id).toBe('admin@macnica.co.jp')
+      expect(freshConfig.defaultUser.id).toBe('admin@example.com')
       expect(freshConfig.defaultUser.password).toBe('password')
     })
 
@@ -54,7 +54,7 @@ describe('demo-config utilities', () => {
       jest.resetModules()
       const { demoConfig: freshConfig } = require('../../src/lib/demo-config')
       
-      expect(freshConfig.defaultUser.id).toBe('admin@macnica.co.jp')
+      expect(freshConfig.defaultUser.id).toBe('admin@example.com')
       expect(freshConfig.defaultUser.password).toBe('customPassword')
     })
   })

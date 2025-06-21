@@ -85,51 +85,50 @@ src/
 - Material-UI provides consistent, modern design
 - Cookie-based authentication with both client and server validation
 
-## このプロジェクトの目的
-このプロジェクトでは、様々なログインのデモを提供します。具体的には以下の通りです。
+## Project Purpose
+
+This project provides demonstrations of various login methods:
 - Register (ID/Password)
 - Register (Passkey)
 - Login
 - Login (DBSC)
 - User Page
-  
-講演等で用いるため、デザインスタイルにこだわる必要があります。
-MaterialUIを利用しながら、シンプルながらモダンな構造をとってください。
-その他、必要なライブラリがあれば自由に利用してください。
 
-SPA構成を取り、ドメイン駆動で実装してください。
-コーディング規約は一般的なTypescript, Nextjsに従います。
+Design should be modern and simple using MaterialUI. Additional libraries can be used as needed.
 
-## 各ページの設計指示
-- Home
-  - 以下へのページへアクセスするリンクを設けてください。
-    - Register (ID/Password)
-    - Register (Passkey)
-    - Login
-    - Login (DBSC)
-    - User Page
-  - 1秒に1回、authorized_userというCookieの有無を確認し、console.log(`authorized_user cookie: ${authorized_user ?? "NA"}`)で表示してください。
-- Register (ID/Password)
-  - ID, Passwordでユーザを登録します。
-  - ユーザ登録時は未ログインでよいです（ログインは必ずLoginページで行います）
-  - BackでHomeへ戻れるようにリンクを設けておいてください。
-- Register (Passkey)
-  - ID, Passkeyでユーザを登録します。
-  - ユーザ登録時は未ログインでよいです（ログインは必ずLoginページで行います）
-  - BackでHomeへ戻れるようにリンクを設けておいてください。
-- Login
-  - ID, Passwordでログインを行うか、Passkeyでログイン可能であればログインを行うようにしてください。
-  - ログイン成功時のセッション時間は30秒で、authorized_userというcookieを使用してください
-  - Expiresはサーバ、クライアント両方で管理をしてください。つまり、cookieのexipresは30秒でセットしてください。
-  - このcookieはjavascriptでアクセス可能にするため、httponly属性は不要です。secure属性も不要です。
-  - BackでHomeへ戻れるようにリンクを設けておいてください。
-- Login (DBSC)
-  - DBSC実装は追って指示をしますので、一旦未作成でよいです。
-  - BackでHomeへ戻れるようにリンクを設けておいてください。
-- User Page
-  - authorized_userというcookieが付与されていて、かつサーバ側でも有効と判断できた場合、Hello {ID}. というように表示してください。
-  - それ以外の場合、Authentication Requiredと表示してください。
-  - BackでHomeへ戻れるようにリンクを設けておいてください。
+Use SPA architecture with domain-driven implementation following standard TypeScript and Next.js conventions.
 
-## Memories
-- 常にbuildが通るかチェックまでしてください。
+## Page Design Requirements
+
+### Home
+- Provide navigation links to all pages
+- Monitor authorized_user cookie every second for demo purposes
+
+### Register (ID/Password)
+- Traditional username/password registration
+- Registration does not require login (login must be done via Login page)
+- Provide Back link to Home
+
+### Register (Passkey)
+- WebAuthn passkey registration
+- Registration does not require login (login must be done via Login page)
+- Provide Back link to Home
+
+### Login
+- Support both ID/Password and Passkey authentication
+- 30-second session timeout using authorized_user cookie
+- Cookie expires managed on both client and server
+- Cookie accessible via JavaScript (no httpOnly/secure for demo)
+- Provide Back link to Home
+
+### Login (DBSC)
+- DBSC implementation pending
+- Provide Back link to Home
+
+### User Page
+- Display "Hello {ID}" if authorized_user cookie is valid on server
+- Display "Authentication Required" otherwise
+- Provide Back link to Home
+
+## Development Notes
+- Always ensure build passes

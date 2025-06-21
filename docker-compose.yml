@@ -1,0 +1,40 @@
+version: '3.8'
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      # WebAuthn Configuration
+      - WEBAUTHN_RP_NAME=Login Test Site
+      - WEBAUTHN_RP_ID=localhost
+      - WEBAUTHN_ORIGIN=http://localhost:3000
+      
+      # Session Configuration
+      - SESSION_TIMEOUT_MS=30000
+      
+      # DBSC Token Configuration
+      - DBSC_TOKEN_TIMEOUT_SECONDS=30
+      
+      # Demo Data Configuration
+      - DEMO_USER_ID=admin@example.com
+      - DEMO_USER_PASSWORD=password
+      - DEMO_PLACEHOLDER_USER_ID=Test Taro
+      - DEMO_PLACEHOLDER_PASSWORD=!QYYIWUOEUDJOIJwedqfrfg2345
+      - DEMO_PLACEHOLDER_EMAIL=test@example.com
+      - DEMO_SITE_NAME=Login Test Site
+      - DEMO_COMPANY_NAME=Demo Company
+      - DEMO_SITE_DESCRIPTION=Demo site for various login methods
+    volumes:
+      # Mount storage directory for persistent data during development
+      - ./storage:/app/storage
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3000/api/session-config"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s

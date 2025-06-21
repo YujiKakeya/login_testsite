@@ -41,8 +41,11 @@ A comprehensive authentication demonstration platform built with Next.js 15, sho
 ### Prerequisites
 - Node.js 18+ 
 - npm or yarn
+- Docker (optional, for containerized deployment)
 
 ### Installation
+
+#### Option 1: Local Development
 
 1. Clone the repository
 2. Install dependencies:
@@ -62,6 +65,36 @@ npm run dev
 
 5. Open [http://localhost:3000](http://localhost:3000) in your browser
 
+#### Option 2: Docker Development
+
+1. Clone the repository
+2. Run with Docker Compose:
+```bash
+# For production build
+docker-compose up app
+
+# For development with hot reload
+docker-compose --profile dev up dev
+```
+
+3. Open [http://localhost:3000](http://localhost:3000) in your browser
+
+#### Option 3: Docker Production
+
+1. Build the Docker image:
+```bash
+docker build -t login-testsite .
+```
+
+2. Run the container:
+```bash
+docker run -p 3000:3000 \
+  -e WEBAUTHN_RP_NAME="Login Test Site" \
+  -e WEBAUTHN_RP_ID="localhost" \
+  -e WEBAUTHN_ORIGIN="http://localhost:3000" \
+  login-testsite
+```
+
 ### Environment Configuration
 
 Create `.env.local` with the following variables:
@@ -79,13 +112,13 @@ SESSION_TIMEOUT_MS=30000  # 30 seconds in milliseconds
 DBSC_TOKEN_TIMEOUT_SECONDS=30
 
 # Demo Data Configuration
-DEMO_USER_ID="admin@macnica.co.jp"
+DEMO_USER_ID="admin@example.com"
 DEMO_USER_PASSWORD="password"
 DEMO_PLACEHOLDER_USER_ID="Test Taro"
 DEMO_PLACEHOLDER_PASSWORD="!QYYIWUOEUDJOIJwedqfrfg2345"
 DEMO_PLACEHOLDER_EMAIL="test@example.com"
 DEMO_SITE_NAME="Login Test Site"
-DEMO_COMPANY_NAME="Macnica"
+DEMO_COMPANY_NAME="Demo Company"
 DEMO_SITE_DESCRIPTION="Demo site for various login methods"
 ```
 

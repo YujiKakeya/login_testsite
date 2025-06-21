@@ -3,7 +3,7 @@
 export const demoConfig = {
   // Default demo user credentials
   defaultUser: {
-    id: process.env.DEMO_USER_ID || 'admin@macnica.co.jp',
+    id: process.env.DEMO_USER_ID || 'admin@example.com',
     password: process.env.DEMO_USER_PASSWORD || 'password',
   },
   
