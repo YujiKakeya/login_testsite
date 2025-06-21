@@ -21,8 +21,12 @@ export async function POST(request: NextRequest) {
       // No JWT provided - send new challenge
       const userData = storage.getDbscUserData(dbscToken);
       if (!userData) {
-        console.error('[DBSC] UserData not found for dbsc token');
-        return NextResponse.json({ error: 'UserData not found' }, { status: 400 });
+        console.error('[DBSC] UserData not found for dbsc token - terminating session');
+        // According to DBSC spec, return continue: false to terminate the session
+        return NextResponse.json({
+          session_identifier: dbscToken,
+          continue: false
+        });
       }
 
       // Generate a new challenge and set it in the response header
@@ -40,6 +44,16 @@ export async function POST(request: NextRequest) {
       const verificationResult = verifySessionJWT(dbscToken, sessionResponseJWT);
       if (!verificationResult.success) {
         console.error('[DBSC] JWT verification failed:', verificationResult.error);
+        
+        // If user data not found, terminate session according to DBSC spec
+        if (verificationResult.error?.includes('UserData not found')) {
+          console.error('[DBSC] UserData not found during JWT verification - terminating session');
+          return NextResponse.json({
+            session_identifier: dbscToken,
+            continue: false
+          });
+        }
+        
         return NextResponse.json({ error: verificationResult.error }, { status: 400 });
       }
 
