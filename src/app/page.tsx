@@ -63,9 +63,9 @@ export default function Home() {
       color: 'primary' as const,
     },
     {
-      title: 'Login with Password(Conditional Create)',
+      title: 'Login with Password(Conditional Create Passkey)',
       icon: <Login fontSize="large" />,
-      href: '/login/password',
+      href: '/login/password_conditional_create',
       color: 'primary' as const,
     },
     {
@@ -93,7 +93,7 @@ export default function Home() {
       color: 'info' as const,
     },
     {
-      title: 'Login with Password (Conditional Create + DBSC)',
+      title: 'Login with Password (Conditional Create Passkey + DBSC)',
       icon: <Security fontSize="large" />,
       href: '/login/password_conditional_create?type=dbsc',
       color: 'info' as const,

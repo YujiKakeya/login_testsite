@@ -1,27 +1,39 @@
 # Login Test Site
 
-A comprehensive authentication demonstration platform built with Next.js 15, showcasing various modern login methods including traditional passwords, WebAuthn passkeys, and Chrome's Immediate Mediation feature.
+A comprehensive authentication demonstration platform built with Next.js 15, showcasing various modern login methods including traditional passwords, WebAuthn passkeys, conditional UI mediation, and immediate login with DBSC (Device-Bound Session Credentials) support.
 
 ## Features
 
 ### Authentication Methods
 - **ID/Password Registration & Login** - Traditional username/password authentication
-- **Passkey Registration & Login** - Modern WebAuthn-based passwordless authentication  
+- **Passkey Registration & Login** - Modern WebAuthn-based passwordless authentication
+- **Conditional UI Login** - WebAuthn conditional UI mediation for seamless passkey selection
 - **Immediate Login** - Chrome's Immediate Mediation for instant sign-in
-- **DBSC Integration** - Device-bound session credentials support
+- **Password Conditional Create** - Login with password and optionally create passkey
+- **DBSC Integration** - Device-bound session credentials for enhanced security
+
+### Advanced Features
+- **Real-time Session Monitoring** - Live cookie status monitoring on homepage
+- **User Management** - Complete user listing and account deletion capabilities
+- **Password Change** - Secure password update functionality
+- **Session Configuration** - Flexible timeout settings via environment variables
+- **Demo Data Management** - Pre-configured demo users and placeholders
 
 ### Security Features
 - **Session Management** - Configurable timeout (default: 30 seconds for demo)
 - **Cookie-based Authentication** - Client-accessible cookies for demonstration
 - **Account Management** - Password changes and account deletion
-- **WebAuthn Support** - Native navigator.credentials API implementation
+- **WebAuthn Support** - Full native navigator.credentials API implementation
+- **DBSC Protocol** - Device-bound session credentials implementation
 
 ### Technical Stack
-- **Next.js 15** with App Router
-- **React 19** with TypeScript
-- **Material-UI v7** for modern UI components
-- **Tailwind CSS v4** for styling
-- **In-memory Storage** for demo purposes
+- **Next.js 15** with App Router and React 19
+- **TypeScript** with strict configuration
+- **Material-UI v7** for modern UI components and icons
+- **Tailwind CSS v4** for utility-first styling
+- **js-cookie** for client-side cookie management
+- **jsonwebtoken** for JWT token handling
+- **In-memory Storage** for demo purposes (not production-ready)
 
 ## Getting Started
 
@@ -59,8 +71,21 @@ WEBAUTHN_RP_NAME="Login Test Site"
 WEBAUTHN_RP_ID="localhost"
 WEBAUTHN_ORIGIN="http://localhost:3000"
 
-# Session Configuration (optional)
-SESSION_TIMEOUT_SECONDS=30
+# Session Configuration
+SESSION_TIMEOUT_MS=30000  # 30 seconds in milliseconds
+
+# DBSC Token Configuration
+DBSC_TOKEN_TIMEOUT_SECONDS=30
+
+# Demo Data Configuration
+DEMO_USER_ID="admin@macnica.co.jp"
+DEMO_USER_PASSWORD="password"
+DEMO_PLACEHOLDER_USER_ID="Test Taro"
+DEMO_PLACEHOLDER_PASSWORD="!QYYIWUOEUDJOIJwedqfrfg2345"
+DEMO_PLACEHOLDER_EMAIL="test@example.com"
+DEMO_SITE_NAME="Login Test Site"
+DEMO_COMPANY_NAME="Macnica"
+DEMO_SITE_DESCRIPTION="Demo site for various login methods"
 ```
 
 ## Usage
@@ -84,19 +109,51 @@ For Immediate Login testing:
 ```
 src/
 ├── app/
-│   ├── api/                    # Backend API routes
-│   ├── login/                  # Login pages (password, passkeys, immediate, DBSC)
-│   ├── register/              # Registration pages  
-│   ├── user/                  # Protected user dashboard
-│   ├── users/                 # User list page
-│   └── change-password/       # Password change functionality
+│   ├── api/                          # Backend API routes
+│   │   ├── login/                    # Password-based authentication
+│   │   ├── register/                 # User registration
+│   │   ├── webauthn/                 # WebAuthn endpoints
+│   │   │   ├── register/             # Passkey registration
+│   │   │   ├── authenticate/         # Passkey authentication
+│   │   │   └── config/               # WebAuthn configuration
+│   │   ├── dbsc/                     # DBSC protocol endpoints
+│   │   ├── change-password/          # Password change API
+│   │   ├── user/delete/              # User deletion API
+│   │   ├── users/                    # User listing API
+│   │   └── session-config/           # Session configuration API
+│   ├── login/                        # Login pages
+│   │   ├── password/                 # Password login
+│   │   ├── passkey/                  # Passkey login
+│   │   ├── conditional_ui_login/     # Conditional UI mediation
+│   │   ├── immediate_login/          # Immediate mediation
+│   │   └── password_conditional_create/ # Password + conditional passkey creation
+│   ├── register/                     # Registration pages
+│   │   ├── password/                 # Password registration
+│   │   └── passkey/                  # Passkey registration
+│   ├── user/                         # Protected user dashboard
+│   ├── users/                        # User management page
+│   ├── change-password/              # Password change page
+│   ├── ThemeWrapper.tsx             # Material-UI theme provider
+│   ├── layout.tsx                   # Root layout
+│   └── page.tsx                     # Homepage with navigation
 ├── lib/
-│   ├── auth.ts               # Password hashing utilities
-│   ├── storage.ts            # In-memory user/session storage
-│   ├── webauthn-utils.ts     # WebAuthn helper functions
-│   ├── webauthn-config.ts    # WebAuthn configuration
-│   ├── session-config.ts     # Session timeout configuration
-│   └── dbsc.ts              # DBSC protocol implementation
+│   ├── auth.ts                      # Password hashing utilities
+│   ├── storage.ts                   # In-memory user/session storage
+│   ├── webauthn-utils.ts            # WebAuthn helper functions
+│   ├── webauthn-config.ts           # WebAuthn configuration
+│   ├── session-config.ts            # Session timeout configuration
+│   ├── session-utils.ts             # Session management utilities
+│   ├── dbsc.ts                      # DBSC protocol implementation
+│   ├── dbsc-config.ts               # DBSC configuration
+│   ├── demo-config.ts               # Demo data configuration
+│   ├── cookie-utils.ts              # Cookie management utilities
+│   ├── api-utils.ts                 # API helper functions
+│   ├── api-service.ts               # API service layer
+│   ├── form-utils.ts                # Form handling utilities
+│   ├── validation-schemas.ts        # Input validation schemas
+│   ├── error-utils.ts               # Error handling utilities
+│   ├── constants.ts                 # Application constants
+│   └── types.ts                     # TypeScript type definitions
 ```
 
 ## API Endpoints
@@ -117,9 +174,12 @@ src/
 - `GET /api/users` - User listing
 
 ### DBSC Support
-- `POST /api/dbsc` - DBSC login
-- `POST /api/dbsc/registration` - DBSC registration
-- `POST /api/dbsc/refresh` - Session refresh
+- `POST /api/dbsc/registration` - DBSC token registration
+- `POST /api/dbsc/refresh` - DBSC session refresh
+
+### Configuration
+- `GET /api/session-config` - Session timeout configuration
+- `GET /api/webauthn/config` - WebAuthn client configuration
 
 ## Development Notes
 

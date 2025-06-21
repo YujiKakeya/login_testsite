@@ -66,7 +66,7 @@ function LoginPasswordContent() {
             console.error('Password login error:', error);
           },
           redirectTo: ROUTES.HOME,
-          redirectDelay: isDBSC ? 500 : 2000, // DBSC uses shorter delay
+          redirectDelay: 2000,
           successMessage: isDBSC 
             ? 'DBSC login initiated...' 
             : 'Login successful! Redirecting...'

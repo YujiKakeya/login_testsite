@@ -38,7 +38,7 @@ function LoginConditionalUIContent() {
   // Standardized success message setter
   const setSuccessMessage = useCallback((text: string, redirect: boolean = true) => {
     const successMessage = redirect 
-      ? createSuccessMessage(text, ROUTES.HOME, isDBSC ? 2000 : 1000)
+      ? createSuccessMessage(text, ROUTES.HOME, 2000)
       : { type: 'success' as const, text };
     setMessage(successMessage);
   }, [isDBSC]);
