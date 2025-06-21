@@ -1,10 +1,12 @@
-// Simple in-memory storage for demo purposes
+// JSON file-based storage for demo purposes
 // In production, use a proper database
 
 import { hashPassword } from './auth';
 import { getSessionTimeoutMs } from './session-config';
 import { demoConfig } from './demo-config';
 import { getDbscTokenTimeoutMs } from './dbsc-config';
+import fs from 'fs';
+import path from 'path';
 
 export interface User {
   id: string;
@@ -31,11 +33,70 @@ export interface Session {
   dbscToken?: string; // Optional DBSC token for session management
 }
 
-// In-memory storage
-const users = new Map<string, User>();
-const sessions = new Map<string, Session>();
-const challenges = new Map<string, { challenge: string; timestamp: number }>();
-const dbscTokens = new Map<string, { userId: string; timestamp: number }>(); // Map dbscToken -> {userId, timestamp}
+// JSON file storage paths
+const STORAGE_DIR = path.join(process.cwd(), 'storage');
+const USERS_FILE = path.join(STORAGE_DIR, 'users.json');
+const SESSIONS_FILE = path.join(STORAGE_DIR, 'sessions.json');
+const CHALLENGES_FILE = path.join(STORAGE_DIR, 'challenges.json');
+const DBSC_TOKENS_FILE = path.join(STORAGE_DIR, 'dbsc-tokens.json');
+
+// Ensure storage directory exists
+if (!fs.existsSync(STORAGE_DIR)) {
+  fs.mkdirSync(STORAGE_DIR, { recursive: true });
+}
+
+// Helper functions for file operations
+function readJsonFile<T>(filePath: string, defaultValue: T): T {
+  try {
+    if (fs.existsSync(filePath)) {
+      const data = fs.readFileSync(filePath, 'utf8');
+      return JSON.parse(data);
+    }
+  } catch (error) {
+    console.warn(`Error reading ${filePath}:`, error);
+  }
+  return defaultValue;
+}
+
+function writeJsonFile<T>(filePath: string, data: T): void {
+  try {
+    fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf8');
+  } catch (error) {
+    console.error(`Error writing ${filePath}:`, error);
+  }
+}
+
+// Helper functions to convert Map to/from plain objects
+function mapToObject<T>(map: Map<string, T>): Record<string, T> {
+  return Object.fromEntries(map);
+}
+
+function objectToMap<T>(obj: Record<string, T>): Map<string, T> {
+  return new Map(Object.entries(obj));
+}
+
+// Load initial data from files
+const users = objectToMap<User>(readJsonFile(USERS_FILE, {} as Record<string, User>));
+const sessions = objectToMap<Session>(readJsonFile(SESSIONS_FILE, {} as Record<string, Session>));
+const challenges = objectToMap<{ challenge: string; timestamp: number }>(readJsonFile(CHALLENGES_FILE, {} as Record<string, { challenge: string; timestamp: number }>));
+const dbscTokens = objectToMap<{ userId: string; timestamp: number }>(readJsonFile(DBSC_TOKENS_FILE, {} as Record<string, { userId: string; timestamp: number }>));
+
+// Save functions
+function saveUsers(): void {
+  writeJsonFile(USERS_FILE, mapToObject(users));
+}
+
+function saveSessions(): void {
+  writeJsonFile(SESSIONS_FILE, mapToObject(sessions));
+}
+
+function saveChallenges(): void {
+  writeJsonFile(CHALLENGES_FILE, mapToObject(challenges));
+}
+
+function saveDbscTokens(): void {
+  writeJsonFile(DBSC_TOKENS_FILE, mapToObject(dbscTokens));
+}
 
 export const storage = {
   // User management
@@ -49,17 +110,20 @@ export const storage = {
 
   createUser: (user: User): void => {
     users.set(user.id, user);
+    saveUsers();
   },
 
   updateUser: (id: string, updates: Partial<User>): void => {
     const user = users.get(id);
     if (user) {
       users.set(id, { ...user, ...updates });
+      saveUsers();
     }
   },
 
   deleteUser: (id: string): void => {
     users.delete(id);
+    saveUsers();
   },
 
   // Session management
@@ -72,6 +136,7 @@ export const storage = {
       expiresAt: now + getSessionTimeoutMs(),
     };
     sessions.set(sessionId, session);
+    saveSessions();
     return sessionId;
   },
   
@@ -90,17 +155,20 @@ export const storage = {
       // Clean up expired session only if it's significantly expired
       // to avoid issues with clock synchronization
       sessions.delete(sessionId);
+      saveSessions();
     }
     return undefined;
   },
 
   deleteSession: (sessionId: string): void => {
     sessions.delete(sessionId);
+    saveSessions();
   },
 
   // Challenge management for WebAuthn
   setChallenge: (userId: string, challenge: string): void => {
     challenges.set(userId, { challenge, timestamp: Date.now() });
+    saveChallenges();
   },
 
   getChallenges: (): Map<string, { challenge: string; timestamp: number }> => {
@@ -117,21 +185,25 @@ export const storage = {
     // Clean up expired challenge to prevent memory leaks
     if (entry) {
       challenges.delete(userId);
+      saveChallenges();
     }
     return undefined;
   },
 
   clearChallenge: (userId: string): void => {
     challenges.delete(userId);
+    saveChallenges();
   },
 
   // DBSC token management
   setDbscToken: (dbscToken: string, userId: string): void => {
     dbscTokens.set(dbscToken, { userId, timestamp: Date.now() });
+    saveDbscTokens();
     // Also update the user object with DBSC fields
     const user = users.get(userId);
     if (user) {
       user.dbscToken = dbscToken;
+      saveUsers();
     }
   },
 
@@ -151,6 +223,7 @@ export const storage = {
     const entry = dbscTokens.get(dbscToken);
     if (entry) {
       dbscTokens.delete(dbscToken);
+      saveDbscTokens();
       // Clear DBSC fields from user object
       const user = users.get(entry.userId);
       if (user) {
@@ -158,6 +231,7 @@ export const storage = {
         user.userToken = null;
         user.challenge = null;
         user.publicKey = null;
+        saveUsers();
       }
     }
   },
@@ -169,6 +243,7 @@ export const storage = {
       const user = users.get(userId);
       if (user) {
         user.challenge = challenge;
+        saveUsers();
       }
     }
   },
@@ -189,6 +264,7 @@ export const storage = {
       const user = users.get(userId);
       if (user) {
         user.userToken = userToken;
+        saveUsers();
       }
     }
   },
@@ -209,6 +285,7 @@ export const storage = {
       const user = users.get(userId);
       if (user) {
         user.publicKey = publicKey;
+        saveUsers();
       }
     }
   },
@@ -240,6 +317,27 @@ export const storage = {
     }
     return undefined;
   },
+
+  // Initialize/reset storage
+  initializeStorage: (): void => {
+    // Clear all in-memory data
+    users.clear();
+    sessions.clear();
+    challenges.clear();
+    dbscTokens.clear();
+    
+    // Save empty data to files
+    saveUsers();
+    saveSessions();
+    saveChallenges();
+    saveDbscTokens();
+    
+    // Re-initialize with default demo user
+    storage.createUser({
+      id: demoConfig.defaultUser.id,
+      password: hashPassword(demoConfig.defaultUser.password)
+    });
+  },
 };
 
 /**
@@ -250,8 +348,10 @@ function generateSessionId(): string {
   return Math.random().toString(36).substring(2) + Date.now().toString(36);
 }
 
-// Initialize with default demo user from config
-storage.createUser({
-  id: demoConfig.defaultUser.id,
-  password: hashPassword(demoConfig.defaultUser.password)
-});
+// Initialize with default demo user from config if not exists
+if (!storage.getUser(demoConfig.defaultUser.id)) {
+  storage.createUser({
+    id: demoConfig.defaultUser.id,
+    password: hashPassword(demoConfig.defaultUser.password)
+  });
+}

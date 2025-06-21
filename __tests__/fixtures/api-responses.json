@@ -1,0 +1,37 @@
+{
+  "register": {
+    "success": {
+      "message": "User registered successfully",
+      "userId": "test@example.com"
+    },
+    "conflict": {
+      "error": "User already exists"
+    },
+    "validation": {
+      "error": "Invalid input data"
+    }
+  },
+  "login": {
+    "success": {
+      "message": "Login successful",
+      "userId": "test@example.com"
+    },
+    "unauthorized": {
+      "error": "Invalid credentials"
+    },
+    "notFound": {
+      "error": "User not found"
+    }
+  },
+  "storage": {
+    "initialize": {
+      "success": {
+        "success": true,
+        "message": "Storage initialized successfully"
+      },
+      "error": {
+        "error": "Failed to initialize storage"
+      }
+    }
+  }
+}

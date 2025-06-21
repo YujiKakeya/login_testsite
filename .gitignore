@@ -3,6 +3,9 @@
 # development
 .claude/
 .vscode/
+.swc/
+storage/
+CLAUDE.md
 
 # dependencies
 /node_modules

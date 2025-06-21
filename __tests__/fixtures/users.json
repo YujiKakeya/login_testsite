@@ -1,0 +1,42 @@
+{
+  "validUsers": [
+    {
+      "id": "test1@example.com",
+      "password": "$2b$10$test.hash.for.test.user.1"
+    },
+    {
+      "id": "test2@example.com", 
+      "password": "$2b$10$test.hash.for.test.user.2"
+    },
+    {
+      "id": "admin@test.com",
+      "password": "$2b$10$test.hash.for.admin.user"
+    }
+  ],
+  "invalidInputs": [
+    {
+      "type": "empty_id",
+      "id": "",
+      "password": "validPassword123"
+    },
+    {
+      "type": "empty_password", 
+      "id": "valid@example.com",
+      "password": ""
+    },
+    {
+      "type": "invalid_email",
+      "id": "invalid-email",
+      "password": "validPassword123"
+    },
+    {
+      "type": "weak_password",
+      "id": "test@example.com",
+      "password": "123"
+    }
+  ],
+  "duplicateUser": {
+    "id": "test1@example.com",
+    "password": "anotherPassword123"
+  }
+}

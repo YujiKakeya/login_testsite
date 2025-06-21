@@ -22,7 +22,7 @@ import {
   ListItemIcon,
   Chip
 } from '@mui/material';
-import { ArrowBack, Person, Error, DeleteForever, VpnKey } from '@mui/icons-material';
+import { ArrowBack, Person, Error, DeleteForever, VpnKey, RestartAlt } from '@mui/icons-material';
 import Link from 'next/link';
 import Cookies from 'js-cookie';
 import { signalUnknownCredentials } from '@/lib/webauthn-utils';
@@ -35,6 +35,9 @@ export default function UserPage() {
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [deleteMessage, setDeleteMessage] = useState<MessageType>(null);
   const [deletedCredentials, setDeletedCredentials] = useState<string[]>([]);
+  const [initDialogOpen, setInitDialogOpen] = useState(false);
+  const [initLoading, setInitLoading] = useState(false);
+  const [initMessage, setInitMessage] = useState<MessageType>(null);
 
   useEffect(() => {
     const checkAuth = () => {
@@ -118,6 +121,52 @@ export default function UserPage() {
     setDeletedCredentials([]);
   };
 
+  const handleInitializeStorage = async () => {
+    setInitLoading(true);
+    setInitMessage(null);
+
+    try {
+      const response = await fetch('/api/storage/initialize', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      });
+
+      const result = await response.json();
+
+      if (response.ok) {
+        setInitMessage({ type: 'success', text: 'Storage initialized successfully. All data has been reset.' });
+        
+        // Clear user session since storage was reset
+        Cookies.remove('authorized_user');
+        Cookies.remove('session_id');
+        
+        // Close dialog and logout after a delay
+        setTimeout(() => {
+          setInitDialogOpen(false);
+          setUser(null);
+        }, 2000);
+      } else {
+        setInitMessage({ type: 'error', text: result.error || 'Failed to initialize storage' });
+      }
+    } catch {
+      setInitMessage({ type: 'error', text: 'Network error occurred' });
+    } finally {
+      setInitLoading(false);
+    }
+  };
+
+  const openInitDialog = () => {
+    setInitDialogOpen(true);
+    setInitMessage(null);
+  };
+
+  const closeInitDialog = () => {
+    setInitDialogOpen(false);
+    setInitMessage(null);
+  };
+
   if (loading) {
     return (
       <Container maxWidth="sm" sx={{ py: 4 }}>
@@ -186,15 +235,26 @@ export default function UserPage() {
               </Typography>
             </Alert>
 
-            <Button
-              variant="contained"
-              color="error"
-              fullWidth
-              startIcon={<DeleteForever />}
-              onClick={openDeleteDialog}
-            >
-              Delete Account
-            </Button>
+            <Box sx={{ display: 'flex', gap: 2, flexDirection: 'column' }}>
+              <Button
+                variant="outlined"
+                color="warning"
+                fullWidth
+                startIcon={<RestartAlt />}
+                onClick={openInitDialog}
+              >
+                Initialize Storage
+              </Button>
+              <Button
+                variant="contained"
+                color="error"
+                fullWidth
+                startIcon={<DeleteForever />}
+                onClick={openDeleteDialog}
+              >
+                Delete Account
+              </Button>
+            </Box>
           </Box>
         ) : (
           <Box>
@@ -238,6 +298,65 @@ export default function UserPage() {
             </Box>
           </Box>
         )}
+
+        {/* Initialize Storage Dialog */}
+        <Dialog
+          open={initDialogOpen}
+          onClose={closeInitDialog}
+          maxWidth="sm"
+          fullWidth
+        >
+          <DialogTitle sx={{ bgcolor: 'warning.main', color: 'warning.contrastText' }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <RestartAlt />
+              Initialize Storage
+            </Box>
+          </DialogTitle>
+          <DialogContent sx={{ pt: 3 }}>
+            <Alert severity="warning" sx={{ mb: 3 }}>
+              <Typography variant="body2">
+                <strong>Warning:</strong> This will permanently delete all user data, sessions, and reset the storage to its initial state.
+                This action cannot be undone.
+              </Typography>
+            </Alert>
+
+            {initMessage && (
+              <Alert severity={initMessage.type} sx={{ mb: 3 }}>
+                {initMessage.text}
+              </Alert>
+            )}
+
+            <Typography variant="body1" sx={{ mb: 2 }}>
+              Are you sure you want to initialize the storage? This will:
+            </Typography>
+            
+            <Box component="ul" sx={{ pl: 2, mb: 2 }}>
+              <li>Delete all user accounts</li>
+              <li>Clear all active sessions</li>
+              <li>Reset WebAuthn challenges</li>
+              <li>Clear DBSC tokens</li>
+              <li>Restore only the default demo user</li>
+            </Box>
+          </DialogContent>
+          <DialogActions sx={{ p: 3, gap: 1 }}>
+            <Button
+              onClick={closeInitDialog}
+              disabled={initLoading}
+              variant="outlined"
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleInitializeStorage}
+              disabled={initLoading}
+              variant="contained"
+              color="warning"
+              startIcon={initLoading ? <CircularProgress size={20} /> : <RestartAlt />}
+            >
+              {initLoading ? 'Initializing...' : 'Initialize Storage'}
+            </Button>
+          </DialogActions>
+        </Dialog>
 
         {/* Delete Account Dialog */}
         <Dialog

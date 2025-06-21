@@ -18,6 +18,7 @@ A comprehensive authentication demonstration platform built with Next.js 15, sho
 - **Password Change** - Secure password update functionality
 - **Session Configuration** - Flexible timeout settings via environment variables
 - **Demo Data Management** - Pre-configured demo users and placeholders
+- **Storage Management** - Initialize/reset storage functionality for demonstrations
 
 ### Security Features
 - **Session Management** - Configurable timeout (default: 30 seconds for demo)
@@ -33,7 +34,7 @@ A comprehensive authentication demonstration platform built with Next.js 15, sho
 - **Tailwind CSS v4** for utility-first styling
 - **js-cookie** for client-side cookie management
 - **jsonwebtoken** for JWT token handling
-- **In-memory Storage** for demo purposes (not production-ready)
+- **JSON File Storage** for persistent demo data (not production-ready)
 
 ## Getting Started
 
@@ -95,7 +96,8 @@ DEMO_SITE_DESCRIPTION="Demo site for various login methods"
 2. **Login** using various authentication methods
 3. **Access User Dashboard** to view session information
 4. **Manage Account** - change password or delete account
-5. **Test Immediate Login** (requires Chrome Canary with flag enabled)
+5. **Initialize Storage** - reset all data to demo state (from User page)
+6. **Test Immediate Login** (requires Chrome Canary with flag enabled)
 
 ### Immediate Mediation Setup
 For Immediate Login testing:
@@ -120,6 +122,7 @@ src/
 │   │   ├── change-password/          # Password change API
 │   │   ├── user/delete/              # User deletion API
 │   │   ├── users/                    # User listing API
+│   │   ├── storage/initialize/       # Storage initialization API
 │   │   └── session-config/           # Session configuration API
 │   ├── login/                        # Login pages
 │   │   ├── password/                 # Password login
@@ -138,7 +141,7 @@ src/
 │   └── page.tsx                     # Homepage with navigation
 ├── lib/
 │   ├── auth.ts                      # Password hashing utilities
-│   ├── storage.ts                   # In-memory user/session storage
+│   ├── storage.ts                   # JSON file-based user/session storage
 │   ├── webauthn-utils.ts            # WebAuthn helper functions
 │   ├── webauthn-config.ts           # WebAuthn configuration
 │   ├── session-config.ts            # Session timeout configuration
@@ -172,6 +175,7 @@ src/
 - `POST /api/change-password` - Password updates
 - `POST /api/user/delete` - Account deletion
 - `GET /api/users` - User listing
+- `POST /api/storage/initialize` - Storage initialization/reset
 
 ### DBSC Support
 - `POST /api/dbsc/registration` - DBSC token registration
@@ -184,10 +188,11 @@ src/
 ## Development Notes
 
 ### Security Considerations
-- **Demo Environment**: Uses in-memory storage (not production-ready)
+- **Demo Environment**: Uses JSON file storage for persistence (not production-ready)
 - **Session Management**: 30-second expiration for demonstration
 - **Cookie Settings**: httpOnly disabled for client access in demo
 - **CORS**: Configured for localhost development
+- **Storage Files**: Created in `storage/` directory (users.json, sessions.json, etc.)
 
 ### Browser Compatibility
 - **WebAuthn**: Requires modern browsers with WebAuthn support
