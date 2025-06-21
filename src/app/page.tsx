@@ -63,6 +63,12 @@ export default function Home() {
       color: 'primary' as const,
     },
     {
+      title: 'Login with Password(Conditional Create)',
+      icon: <Login fontSize="large" />,
+      href: '/login/password',
+      color: 'primary' as const,
+    },
+    {
       title: 'Login with Passkey',
       icon: <VpnKey fontSize="large" />,
       href: '/login/passkey',
@@ -71,37 +77,43 @@ export default function Home() {
     {
       title: 'Conditional UI Login',
       icon: <VpnKey fontSize="large" />,
-      href: '/login/conditional',
+      href: '/login/conditional_ui_login',
       color: 'primary' as const,
     },
     {
       title: 'Immediate Login',
       icon: <Bolt fontSize="large" />,
-      href: '/login/immediate',
+      href: '/login/immediate_login',
       color: 'primary' as const,
     },
     {
       title: 'Login with Password (DBSC)',
       icon: <Security fontSize="large" />,
-      href: '/login/dbsc/password',
+      href: '/login/password?type=dbsc',
+      color: 'info' as const,
+    },
+    {
+      title: 'Login with Password (Conditional Create + DBSC)',
+      icon: <Security fontSize="large" />,
+      href: '/login/password_conditional_create?type=dbsc',
       color: 'info' as const,
     },
     {
       title: 'Login with Passkey (DBSC)',
       icon: <Security fontSize="large" />,
-      href: '/login/dbsc/passkey',
+      href: '/login/passkey?type=dbsc',
       color: 'info' as const,
     },
     {
       title: 'Conditional UI Login (DBSC)',
       icon: <VpnKey fontSize="large" />,
-      href: '/login/dbsc/conditional',
+      href: '/login/conditional_ui_login?type=dbsc',
       color: 'info' as const,
     },
     {
       title: 'Immediate Login (DBSC)',
       icon: <Security fontSize="large" />,
-      href: '/login/dbsc/immediate',
+      href: '/login/immediate_login?type=dbsc',
       color: 'info' as const,
     },
     {

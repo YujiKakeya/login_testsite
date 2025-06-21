@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import React, { useState, useCallback, Suspense } from 'react';
 import { 
   Container, 
   Paper, 
@@ -11,20 +11,31 @@ import {
   Alert, 
   CircularProgress
 } from '@mui/material';
-import { ArrowBack, Fingerprint } from '@mui/icons-material';
+import { ArrowBack, Fingerprint, Security } from '@mui/icons-material';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { signalUnknownCredential } from '@/lib/webauthn-utils';
 import { AuthCard } from '@/app/components/common';
 import { handleWebAuthnError, handleApiResponseError, createSuccessMessage } from '@/lib/error-utils';
 import { MessageType } from '@/lib/types';
 import { demoConfig } from '@/lib/demo-config';
+import { ROUTES } from '@/lib/constants';
 
-export default function LoginPasskeyPage() {
+function LoginPasskeyContent() {
+  const searchParams = useSearchParams();
+  const isDBSC = searchParams.get('type') === 'dbsc';
   const [userId, setUserId] = useState('');
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<MessageType>(null);
   const router = useRouter();
+
+  // Standardized success message setter
+  const setSuccessMessage = useCallback((text: string, redirect: boolean = true) => {
+    const successMessage = redirect 
+      ? createSuccessMessage(text, ROUTES.HOME, 2000)
+      : { type: 'success' as const, text };
+    setMessage(successMessage);
+  }, []);
 
   const handlePasskeyLogin = async () => {
     if (!userId.trim()) {
@@ -85,7 +96,8 @@ export default function LoginPasskeyPage() {
       };
 
       // Step 3: Verify authentication with server
-      const verificationResponse = await fetch('/api/webauthn/authenticate/verify', {
+      const apiUrl = isDBSC ? '/api/webauthn/authenticate/verify?dbsc=true' : '/api/webauthn/authenticate/verify';
+      const verificationResponse = await fetch(apiUrl, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -97,9 +109,12 @@ export default function LoginPasskeyPage() {
 
       const verificationResult = await verificationResponse.json();
 
-      if (verificationResponse.ok && verificationResult.verified) {
-        setMessage(createSuccessMessage('Passkey login successful!', '/', 2000));
-        setTimeout(() => router.push('/'), 2000);
+      if (verificationResponse.ok && (verificationResult.verified || verificationResult.success)) {
+        const successMessage = isDBSC 
+          ? 'DBSC Passkey login successful! Redirecting...' 
+          : 'Passkey login successful! Redirecting...';
+        setSuccessMessage(successMessage);
+        setTimeout(() => router.push(ROUTES.HOME), 2000);
       } else {
         // Authentication failed - signal to browser that this credential is not recognized
         // This helps improve future authentication UI by removing invalid credentials
@@ -121,23 +136,27 @@ export default function LoginPasskeyPage() {
         <Box sx={{ mb: 3 }}>
           <Button
             component={Link}
-            href="/"
+            href={ROUTES.HOME}
             startIcon={<ArrowBack />}
             sx={{ mb: 2 }}
           >
             Back to Home
           </Button>
           <Typography variant="h4" component="h1" gutterBottom>
-            Login with Passkey
+            {isDBSC ? 'DBSC Passkey Login' : 'Login with Passkey'}
           </Typography>
           <Typography color="text.secondary">
-            Login using your saved passkey for passwordless authentication
+            {isDBSC 
+              ? 'Login using your saved passkey with DBSC (Digital Bearer Session Cookie)'
+              : 'Login using your saved passkey for passwordless authentication'
+            }
           </Typography>
         </Box>
 
         <AuthCard 
-          icon={<Fingerprint sx={{ fontSize: 40 }} />}
-          title="Passwordless Authentication"
+          icon={isDBSC ? <Security sx={{ fontSize: 40 }} /> : <Fingerprint sx={{ fontSize: 40 }} />}
+          title={isDBSC ? "DBSC Passwordless Authentication" : "Passwordless Authentication"}
+          subtitle={isDBSC ? "Enhanced security with Digital Bearer Session Cookie" : "Secure authentication using biometrics or device PIN"}
           color="secondary"
         />
 
@@ -156,7 +175,7 @@ export default function LoginPasskeyPage() {
             margin="normal"
             required
             disabled={loading}
-            helperText="Enter your User ID to authenticate with passkey"
+            helperText={isDBSC ? 'Enter your User ID to authenticate with DBSC passkey' : 'Enter your User ID to authenticate with passkey'}
             placeholder={demoConfig.placeholders.userId}
           />
           <Button
@@ -168,7 +187,7 @@ export default function LoginPasskeyPage() {
             startIcon={loading ? <CircularProgress size={20} /> : <Fingerprint />}
             sx={{ mt: 3 }}
           >
-            {loading ? 'Authenticating...' : 'Login with Passkey'}
+            {loading ? 'Authenticating...' : (isDBSC ? 'Login with DBSC Passkey' : 'Login with Passkey')}
           </Button>
         </Box>
 
@@ -185,11 +204,21 @@ export default function LoginPasskeyPage() {
 
         <Box sx={{ mt: 3, p: 2, bgcolor: 'info.light', borderRadius: 1 }}>
           <Typography variant="body2" color="info.contrastText">
-            <strong>Note:</strong> Your device will prompt you to use your fingerprint, face, or device PIN to authenticate. 
-            Make sure you have registered a passkey for this User ID.
+            <strong>{isDBSC ? 'DBSC Note:' : 'Note:'}</strong> {isDBSC 
+              ? 'This login method uses Digital Bearer Session Cookie for enhanced security. Your device will prompt you to use your fingerprint, face, or device PIN to authenticate.'
+              : 'Your device will prompt you to use your fingerprint, face, or device PIN to authenticate. Make sure you have registered a passkey for this User ID.'
+            }
           </Typography>
         </Box>
       </Paper>
     </Container>
+  );
+}
+
+export default function LoginPasskeyPage() {
+  return (
+    <Suspense fallback={<div>Loading...</div>}>
+      <LoginPasskeyContent />
+    </Suspense>
   );
 }

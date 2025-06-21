@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, Suspense } from 'react';
 import { 
   Container, 
   Paper, 
@@ -9,24 +9,36 @@ import {
   Box, 
   Alert, 
   CircularProgress,
-  Card,
-  CardContent,
   Divider
 } from '@mui/material';
 import { ArrowBack, Bolt, Security, Fingerprint, Password } from '@mui/icons-material';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { signalUnknownCredential } from '@/lib/webauthn-utils';
+import { AuthCard } from '@/app/components/common';
+import { handleWebAuthnError, handleApiResponseError, createSuccessMessage } from '@/lib/error-utils';
 import { MessageType } from '@/lib/types';
+import { ROUTES } from '@/lib/constants';
 
-export default function DbscImmediateLoginPage() {
+function LoginImmediateContent() {
+  const searchParams = useSearchParams();
+  const isDBSC = searchParams.get('type') === 'dbsc';
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<MessageType>(null);
   const [immediateMediationSupported, setImmediateMediationSupported] = useState<boolean | null>(null);
   const [autoLoginAttempted, setAutoLoginAttempted] = useState(false);
   const router = useRouter();
 
-  const checkImmediateMediationSupport = async () => {
+
+  // Standardized success message setter
+  const setSuccessMessage = useCallback((text: string, redirect: boolean = true) => {
+    const successMessage = redirect 
+      ? createSuccessMessage(text, ROUTES.HOME, isDBSC ? 2000 : 1000)
+      : { type: 'success' as const, text };
+    setMessage(successMessage);
+  }, [isDBSC]);
+
+  const checkImmediateMediationSupport = useCallback(async () => {
     try {
       if ('PublicKeyCredential' in window && 'getClientCapabilities' in PublicKeyCredential) {
         const capabilities = await (PublicKeyCredential as any).getClientCapabilities();
@@ -57,7 +69,7 @@ export default function DbscImmediateLoginPage() {
         text: 'Could not detect Immediate Mediation support.' 
       });
     }
-  };
+  }, []);
 
   const handleImmediateLogin = useCallback(async () => {
     setLoading(true);
@@ -112,11 +124,12 @@ export default function DbscImmediateLoginPage() {
 
       if (credential) {
         if (credential.type === 'password') {
-          // Handle password credential - verify with DBSC server
+          // Handle password credential - verify with server
           const passwordCred = credential as any;
           
-          // Verify password credentials with DBSC server
-          const passwordVerificationResponse = await fetch('/api/login?dbsc=true', {
+          // Verify password credentials with server (add ?dbsc=true for DBSC)
+          const loginEndpoint = isDBSC ? '/api/login?dbsc=true' : '/api/login';
+          const passwordVerificationResponse = await fetch(loginEndpoint, {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
@@ -129,23 +142,23 @@ export default function DbscImmediateLoginPage() {
 
           const passwordResult = await passwordVerificationResponse.json();
 
-          if (passwordVerificationResponse.ok && passwordResult.success) {
-            setMessage({ 
-              type: 'success', 
-              text: `DBSC Password login successful for: ${passwordCred.id}! Redirecting...` 
-            });
+          if (passwordVerificationResponse.ok && (passwordResult.success || !isDBSC)) {
+            const successMessage = isDBSC 
+              ? `DBSC Password login successful for: ${passwordCred.id}! Redirecting...`
+              : `Password login successful for: ${passwordCred.id}! Redirecting...`;
             
-            // Wait 2 seconds before redirecting
-            setTimeout(() => router.push('/'), 2000);
+            setSuccessMessage(successMessage);
+            
+            // Session cookies are set by server response
+            const redirectDelay = isDBSC ? 2000 : 1000;
+            setTimeout(() => router.push(ROUTES.HOME), redirectDelay);
           } else {
-            setMessage({ 
-              type: 'error', 
-              text: passwordResult.error || 'Password verification failed' 
-            });
+            const errorMessage = await handleApiResponseError(passwordVerificationResponse);
+            setMessage(errorMessage);
           }
           
         } else if (credential.type === 'public-key') {
-          // Handle passkey credential - verify with DBSC server
+          // Handle passkey credential - verify with server
           const passkeyCred = credential as PublicKeyCredential;
           const response = passkeyCred.response as AuthenticatorAssertionResponse;
           
@@ -161,7 +174,7 @@ export default function DbscImmediateLoginPage() {
             type: passkeyCred.type,
           };
 
-          // Verify authentication with DBSC server
+          // Verify authentication with server (add ?dbsc=true for DBSC)
           if (!currentImmediateSessionId) {
             setMessage({ 
               type: 'error', 
@@ -170,7 +183,10 @@ export default function DbscImmediateLoginPage() {
             return;
           }
           
-          const verificationResponse = await fetch('/api/webauthn/authenticate/verify?dbsc=true', {
+          const verifyEndpoint = isDBSC 
+            ? '/api/webauthn/authenticate/verify?dbsc=true' 
+            : '/api/webauthn/authenticate/verify';
+          const verificationResponse = await fetch(verifyEndpoint, {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
@@ -183,51 +199,43 @@ export default function DbscImmediateLoginPage() {
 
           const verificationResult = await verificationResponse.json();
 
-          if (verificationResponse.ok && verificationResult.success) {
-            setMessage({ 
-              type: 'success', 
-              text: `DBSC Passkey login successful! Redirecting...` 
-            });
+          if (verificationResponse.ok && (verificationResult.verified || verificationResult.success)) {
+            const successMessage = isDBSC 
+              ? 'DBSC Passkey login successful! Redirecting...'
+              : `Passkey login successful for: ${verificationResult.userId}! Redirecting...`;
             
-            // Wait 2 seconds before redirecting
-            setTimeout(() => router.push('/'), 2000);
+            setSuccessMessage(successMessage);
+            
+            // Session cookies are set by server response
+            const redirectDelay = isDBSC ? 2000 : 1000;
+            setTimeout(() => router.push(ROUTES.HOME), redirectDelay);
           } else {
             // Passkey authentication failed - signal unknown credential
             await signalUnknownCredential(passkeyCred.id);
-            setMessage({ 
-              type: 'error', 
-              text: verificationResult.error || 'Passkey verification failed' 
-            });
+            const errorMessage = await handleApiResponseError(verificationResponse);
+            setMessage(errorMessage);
           }
         }
       }
     } catch (error: any) {
-      
       if (error.name === 'NotAllowedError') {
         setMessage({ 
           type: 'info', 
           text: 'No immediately available credentials. Please use the regular login page.' 
         });
-        setTimeout(() => router.push('/'), 2000);
-      } else if (error.name === 'NotSupportedError') {
-        setMessage({ 
-          type: 'error', 
-          text: 'Immediate mediation is not supported on this browser/device.' 
-        });
+        setTimeout(() => router.push(ROUTES.HOME), 2000);
       } else {
-        setMessage({ 
-          type: 'error', 
-          text: error.message || 'Immediate login failed' 
-        });
+        const errorMessage = handleWebAuthnError(error);
+        setMessage(errorMessage);
       }
     } finally {
       setLoading(false);
     }
-  }, [router]);
+  }, [router, isDBSC, setSuccessMessage]);
 
   useEffect(() => {
     checkImmediateMediationSupport();
-  }, []);
+  }, [checkImmediateMediationSupport]);
 
   useEffect(() => {
     // Auto-attempt immediate login when component mounts and immediate mediation is supported
@@ -237,37 +245,51 @@ export default function DbscImmediateLoginPage() {
     }
   }, [immediateMediationSupported, autoLoginAttempted, handleImmediateLogin]);
 
+  // Dynamic content based on DBSC flag
+  const pageTitle = isDBSC ? 'DBSC Immediate Login' : 'Immediate Login';
+  const pageDescription = isDBSC 
+    ? "One-click login using Chrome's Immediate Mediation with DBSC security"
+    : "One-click login using Chrome's Immediate Mediation feature";
+  const cardIcon = isDBSC ? Security : Bolt;
+  const cardTitle = isDBSC ? 'DBSC Instant Authentication' : 'Instant Authentication';
+  const cardDescription = isDBSC 
+    ? 'Enhanced security with Digital Bearer Session Cookie'
+    : 'Using saved passwords and passkey for immediate login';
+  const buttonText = isDBSC ? 'Login Immediately with DBSC' : 'Login Immediately';
+  const helperText = isDBSC 
+    ? 'This will attempt to login using saved passwords or passkey with DBSC security'
+    : 'This will attempt to login using saved passwords or passkey';
+  const noteTitle = isDBSC ? 'DBSC Note:' : 'Note:';
+  const noteText = isDBSC 
+    ? 'This feature uses Digital Bearer Session Cookie for enhanced security. It requires Chrome Canary with the "Web Authentication Immediate Get" flag enabled. If no credentials are immediately available, you\'ll be redirected to the regular login page.'
+    : 'This feature requires Chrome Canary with the "Web Authentication Immediate Get" flag enabled. If no credentials are immediately available, you\'ll be redirected to the regular login page.';
+
   return (
     <Container maxWidth="sm" sx={{ py: 4 }}>
       <Paper elevation={3} sx={{ p: 4 }}>
         <Box sx={{ mb: 3 }}>
           <Button
             component={Link}
-            href="/"
+            href={ROUTES.HOME}
             startIcon={<ArrowBack />}
             sx={{ mb: 2 }}
           >
             Back to Home
           </Button>
           <Typography variant="h4" component="h1" gutterBottom>
-            DBSC Immediate Login
+            {pageTitle}
           </Typography>
           <Typography color="text.secondary">
-            One-click login using Chrome&apos;s Immediate Mediation with DBSC security
+            {pageDescription}
           </Typography>
         </Box>
 
-        <Card sx={{ mb: 3, bgcolor: 'primary.light' }}>
-          <CardContent sx={{ textAlign: 'center' }}>
-            <Security sx={{ fontSize: 40, color: 'primary.contrastText', mb: 1 }} />
-            <Typography variant="h6" color="primary.contrastText">
-              DBSC Instant Authentication
-            </Typography>
-            <Typography variant="body2" color="primary.contrastText" sx={{ mt: 1 }}>
-              Enhanced security with Digital Bearer Session Cookie
-            </Typography>
-          </CardContent>
-        </Card>
+        <AuthCard 
+          icon={React.createElement(cardIcon, { sx: { fontSize: 40 } })}
+          title={cardTitle}
+          subtitle={cardDescription}
+          color="primary"
+        />
 
         {message && (
           <Alert severity={message.type} sx={{ mb: 3 }}>
@@ -314,19 +336,17 @@ export default function DbscImmediateLoginPage() {
             startIcon={loading ? <CircularProgress size={20} /> : <Bolt />}
             sx={{ mb: 2 }}
           >
-            {loading ? 'Authenticating...' : 'Login Immediately with DBSC'}
+            {loading ? 'Authenticating...' : buttonText}
           </Button>
           
           <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-            This will attempt to login using saved passwords or passkey with DBSC security
+            {helperText}
           </Typography>
         </Box>
 
         <Box sx={{ mt: 3, p: 2, bgcolor: 'info.light', borderRadius: 1 }}>
           <Typography variant="body2" color="info.contrastText">
-            <strong>DBSC Note:</strong> This feature uses Digital Bearer Session Cookie for enhanced security.
-            It requires Chrome Canary with the &quot;Web Authentication Immediate Get&quot; flag enabled. 
-            If no credentials are immediately available, you&apos;ll be redirected to the regular login page.
+            <strong>{noteTitle}</strong> {noteText}
           </Typography>
         </Box>
 
@@ -347,5 +367,20 @@ export default function DbscImmediateLoginPage() {
         </Box>
       </Paper>
     </Container>
+  );
+}
+
+export default function LoginImmediatePage() {
+  return (
+    <Suspense fallback={
+      <Container maxWidth="sm" sx={{ py: 4 }}>
+        <Paper elevation={3} sx={{ p: 4, textAlign: 'center' }}>
+          <CircularProgress />
+          <Typography sx={{ mt: 2 }}>Loading...</Typography>
+        </Paper>
+      </Container>
+    }>
+      <LoginImmediateContent />
+    </Suspense>
   );
 }

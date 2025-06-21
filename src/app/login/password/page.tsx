@@ -1,5 +1,6 @@
 'use client';
 
+import React, { Suspense } from 'react';
 import { 
   Container, 
   Paper, 
@@ -12,13 +13,17 @@ import {
 } from '@mui/material';
 import { ArrowBack, Login as LoginIcon } from '@mui/icons-material';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useFormState, useApiSubmission, validateForm, validators } from '@/lib/form-utils';
 import { API_ENDPOINTS, ROUTES } from '@/lib/constants';
 import { demoConfig } from '@/lib/demo-config';
 import { AuthCard } from '@/app/components/common';
 import type { LoginFormData } from '@/lib/types';
 
-export default function LoginPasswordPage() {
+function LoginPasswordContent() {
+  const searchParams = useSearchParams();
+  const isDBSC = searchParams.get('type') === 'dbsc';
+  
   const { formData, handleInputChange } = useFormState<LoginFormData>({
     id: '',
     password: '',
@@ -29,33 +34,58 @@ export default function LoginPasswordPage() {
   const handlePasswordLogin = async (event: React.FormEvent) => {
     event.preventDefault();
     
-    // Validate form data
-    const validationError = validateForm(formData, {
-      id: [validators.required, (value) => validators.minLength(value, 3, 'User ID')],
-      password: [validators.required]
-    });
+    try {
+      // Validate form data
+      const validationError = validateForm(formData, {
+        id: [validators.required, (value) => validators.minLength(value, 3, 'User ID')],
+        password: [validators.required]
+      });
 
-    if (validationError) {
-      return;
-    }
-
-    await submitApi(
-      () => fetch(API_ENDPOINTS.LOGIN, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(formData),
-      }),
-      {
-        onSuccess: () => {
-          // Login successful
-        },
-        redirectTo: ROUTES.HOME,
-        redirectDelay: 2000 // 成功時のリダイレクトを2秒待つ
+      if (validationError) {
+        return;
       }
-    );
+
+      const apiUrl = isDBSC ? '/api/login?type=dbsc' : API_ENDPOINTS.LOGIN;
+      
+      await submitApi(
+        () => fetch(apiUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(formData),
+        }),
+        {
+          onSuccess: () => {
+            if (isDBSC) {
+              // DBSC will handle the redirect with Sec-Session-Registration header
+              // The browser will automatically handle the DBSC protocol
+            }
+          },
+          onError: (error: string) => {
+            console.error('Password login error:', error);
+          },
+          redirectTo: ROUTES.HOME,
+          redirectDelay: isDBSC ? 500 : 2000, // DBSC uses shorter delay
+          successMessage: isDBSC 
+            ? 'DBSC login initiated...' 
+            : 'Login successful! Redirecting...'
+        }
+      );
+    } catch (error: any) {
+      console.error('Password login error:', error);
+      // Note: useApiSubmission hook handles message state internally
+      // This catch is for unexpected errors outside the API call
+    }
   };
+
+  const pageTitle = isDBSC ? 'Login with DBSC' : 'Login with Password';
+  const pageDescription = isDBSC 
+    ? 'Login with your existing credentials or passkey'
+    : 'Login using your username and password';
+  const buttonText = loading 
+    ? (isDBSC ? 'Logging in with DBSC...' : 'Logging In...')
+    : (isDBSC ? 'Login with DBSC' : 'Login');
 
   return (
     <Container maxWidth="sm" sx={{ py: 4 }}>
@@ -70,17 +100,18 @@ export default function LoginPasswordPage() {
             Back to Home
           </Button>
           <Typography variant="h4" component="h1" gutterBottom>
-            Login with Password
+            {pageTitle}
           </Typography>
           <Typography color="text.secondary">
-            Login using your username and password
+            {pageDescription}
           </Typography>
         </Box>
 
         <AuthCard 
           icon={<LoginIcon sx={{ fontSize: 40 }} />}
-          title="Traditional Authentication"
-          color="secondary"
+          title={isDBSC ? "DBSC Authentication" : "Traditional Authentication"}
+          subtitle={isDBSC ? "Enhanced security with Delegated Bound Session Cookies" : undefined}
+          color={isDBSC ? "primary" : "secondary"}
         />
 
         {message && (
@@ -122,7 +153,7 @@ export default function LoginPasswordPage() {
             startIcon={loading ? <CircularProgress size={20} /> : <LoginIcon />}
             sx={{ mt: 3 }}
           >
-            {loading ? 'Logging In...' : 'Login'}
+            {buttonText}
           </Button>
         </Box>
 
@@ -136,7 +167,23 @@ export default function LoginPasswordPage() {
             </Link>
           </Typography>
         </Box>
+
+        {isDBSC && (
+          <Box sx={{ mt: 3, p: 2, bgcolor: 'info.light', borderRadius: 1 }}>
+            <Typography variant="body2" color="info.contrastText">
+              <strong>DBSC Protocol:</strong> This login uses DBSC (Delegated Bound Session Cookies) protocol for enhanced security.
+            </Typography>
+          </Box>
+        )}
       </Paper>
     </Container>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<div>Loading...</div>}>
+      <LoginPasswordContent />
+    </Suspense>
   );
 }

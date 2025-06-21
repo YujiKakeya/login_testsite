@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import { 
   Container, 
   Paper, 
@@ -10,18 +10,21 @@ import {
   TextField,
   Alert,
   CircularProgress,
-  Card,
-  CardContent,
   Divider
 } from '@mui/material';
-import { ArrowBack, Fingerprint, Info, Security } from '@mui/icons-material';
+import { ArrowBack, TouchApp, Fingerprint, Info, Security } from '@mui/icons-material';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { signalUnknownCredential } from '@/lib/webauthn-utils';
+import { AuthCard } from '@/app/components/common';
+import { handleWebAuthnError, handleApiResponseError, createSuccessMessage } from '@/lib/error-utils';
 import { MessageType } from '@/lib/types';
 import { demoConfig } from '@/lib/demo-config';
+import { ROUTES } from '@/lib/constants';
 
-export default function DbscConditionalLoginPage() {
+function LoginConditionalUIContent() {
+  const searchParams = useSearchParams();
+  const isDBSC = searchParams.get('type') === 'dbsc';
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<MessageType>(null);
   const [username, setUsername] = useState('');
@@ -31,7 +34,16 @@ export default function DbscConditionalLoginPage() {
   const usernameInputRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
 
-  const checkConditionalUISupport = async () => {
+
+  // Standardized success message setter
+  const setSuccessMessage = useCallback((text: string, redirect: boolean = true) => {
+    const successMessage = redirect 
+      ? createSuccessMessage(text, ROUTES.HOME, isDBSC ? 2000 : 1000)
+      : { type: 'success' as const, text };
+    setMessage(successMessage);
+  }, [isDBSC]);
+
+  const checkConditionalUISupport = useCallback(async () => {
     try {
       if ('PublicKeyCredential' in window && 'isConditionalMediationAvailable' in PublicKeyCredential) {
         const available = await PublicKeyCredential.isConditionalMediationAvailable();
@@ -62,7 +74,7 @@ export default function DbscConditionalLoginPage() {
         text: 'Could not detect Conditional UI support.' 
       });
     }
-  };
+  }, []);
 
   const handlePasskeyAuthentication = useCallback(async (credential: PublicKeyCredential, sessionId: string) => {
     setLoading(true);
@@ -83,7 +95,7 @@ export default function DbscConditionalLoginPage() {
         type: credential.type,
       };
 
-      const verificationResponse = await fetch('/api/webauthn/authenticate/verify?dbsc=true', {
+      const verificationResponse = await fetch(`/api/webauthn/authenticate/verify${isDBSC ? '?dbsc=true' : ''}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -96,31 +108,27 @@ export default function DbscConditionalLoginPage() {
 
       const verificationResult = await verificationResponse.json();
 
-      if (verificationResponse.ok && verificationResult.success) {
-        setMessage({ 
-          type: 'success', 
-          text: `DBSC Conditional UI login successful! Redirecting...` 
-        });
+      if (verificationResponse.ok && (verificationResult.verified || verificationResult.success)) {
+        const successMessage = isDBSC 
+          ? 'DBSC Conditional UI login successful! Redirecting...'
+          : `Conditional UI login successful for: ${verificationResult.userId}! Redirecting...`;
         
-        // Wait 2 seconds before redirecting
-        setTimeout(() => router.push('/'), 2000);
+        setSuccessMessage(successMessage);
+        const redirectDelay = isDBSC ? 2000 : 1000;
+        setTimeout(() => router.push(ROUTES.HOME), redirectDelay);
       } else {
         // Passkey authentication failed - signal unknown credential
         await signalUnknownCredential(credential.id);
-        setMessage({ 
-          type: 'error', 
-          text: verificationResult.error || 'Passkey verification failed' 
-        });
+        const errorMessage = await handleApiResponseError(verificationResponse);
+        setMessage(errorMessage);
         // Restart conditional UI after error
         setTimeout(() => {
           setConditionalUIStarted(false);
         }, 2000);
       }
-    } catch {
-      setMessage({ 
-        type: 'error', 
-        text: 'Authentication failed' 
-      });
+    } catch (error: any) {
+      const errorMessage = handleWebAuthnError(error);
+      setMessage(errorMessage);
       // Restart conditional UI after error
       setTimeout(() => {
         setConditionalUIStarted(false);
@@ -128,7 +136,7 @@ export default function DbscConditionalLoginPage() {
     } finally {
       setLoading(false);
     }
-  }, [router]);
+  }, [router, isDBSC, setSuccessMessage]);
 
   const startConditionalUI = useCallback(async () => {
     try {
@@ -190,7 +198,7 @@ export default function DbscConditionalLoginPage() {
 
   useEffect(() => {
     checkConditionalUISupport();
-  }, []);
+  }, [checkConditionalUISupport]);
 
   useEffect(() => {
     // Start conditional UI when component mounts and support is confirmed, but only once
@@ -206,13 +214,14 @@ export default function DbscConditionalLoginPage() {
     };
   }, [conditionalUISupported, loading, conditionalUIStarted, startConditionalUI]);
 
-  const handleManualLogin = () => {
-    // Abort conditional UI and redirect to regular DBSC passkey login
+  const handleManualLogin = useCallback(() => {
+    // Abort conditional UI and redirect to appropriate passkey login
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
     }
-    router.push('/login/dbsc/passkey');
-  };
+    const redirectPath = isDBSC ? '/login/dbsc/passkey' : '/login/passkey';
+    router.push(redirectPath);
+  }, [router, isDBSC]);
 
   return (
     <Container maxWidth="sm" sx={{ py: 4 }}>
@@ -220,31 +229,32 @@ export default function DbscConditionalLoginPage() {
         <Box sx={{ mb: 3 }}>
           <Button
             component={Link}
-            href="/"
+            href={ROUTES.HOME}
             startIcon={<ArrowBack />}
             sx={{ mb: 2 }}
           >
             Back to Home
           </Button>
           <Typography variant="h4" component="h1" gutterBottom>
-            DBSC Conditional UI Login
+            {isDBSC ? 'DBSC Conditional UI Login' : 'Conditional UI Login'}
           </Typography>
           <Typography color="text.secondary">
-            Smart passkey authentication with autocomplete suggestions and DBSC security
+            {isDBSC 
+              ? 'Smart passkey authentication with autocomplete suggestions and DBSC security'
+              : 'Smart passkey authentication with autocomplete suggestions'
+            }
           </Typography>
         </Box>
 
-        <Card sx={{ mb: 3, bgcolor: 'info.light' }}>
-          <CardContent sx={{ textAlign: 'center' }}>
-            <Security sx={{ fontSize: 40, color: 'info.contrastText', mb: 1 }} />
-            <Typography variant="h6" color="info.contrastText">
-              DBSC Smart Authentication
-            </Typography>
-            <Typography variant="body2" color="info.contrastText" sx={{ mt: 1 }}>
-              Enhanced security with Digital Bearer Session Cookie
-            </Typography>
-          </CardContent>
-        </Card>
+        <AuthCard 
+          icon={isDBSC ? <Security sx={{ fontSize: 40 }} /> : <TouchApp sx={{ fontSize: 40 }} />}
+          title={isDBSC ? 'DBSC Smart Authentication' : 'Smart Authentication'}
+          subtitle={isDBSC 
+            ? 'Enhanced security with Digital Bearer Session Cookie'
+            : 'Passkey appear as autocomplete suggestions when you focus on the username field'
+          }
+          color="info"
+        />
 
         {message && (
           <Alert severity={message.type} sx={{ mb: 3 }}>
@@ -300,11 +310,14 @@ export default function DbscConditionalLoginPage() {
             startIcon={<Fingerprint />}
             sx={{ mb: 2 }}
           >
-            Use DBSC Passkey Login
+            {isDBSC ? 'Use DBSC Passkey Login' : 'Use Regular Passkey Login'}
           </Button>
           
           <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-            Switch to traditional DBSC passkey authentication without conditional UI
+            {isDBSC 
+              ? 'Switch to traditional DBSC passkey authentication without conditional UI'
+              : 'Switch to traditional passkey authentication without conditional UI'
+            }
           </Typography>
         </Box>
 
@@ -313,18 +326,35 @@ export default function DbscConditionalLoginPage() {
             <Info sx={{ fontSize: 16, mr: 1, verticalAlign: 'middle' }} />
             <strong>How it works:</strong> Click on the username field above. 
             If you have passkey saved, they will appear as autocomplete suggestions. 
-            Select a passkey to authenticate instantly with DBSC security.
+            Select a passkey to authenticate instantly{isDBSC ? ' with DBSC security' : ''}.
           </Typography>
         </Box>
 
         <Box sx={{ mt: 2, p: 2, bgcolor: 'info.light', borderRadius: 1 }}>
           <Typography variant="body2" color="info.contrastText">
-            <strong>DBSC + Browser Support:</strong> This feature combines Digital Bearer Session Cookie security
-            with Conditional UI, requiring modern browsers with WebAuthn Conditional Mediation support 
-            (Chrome 108+, Safari 16+).
+            <strong>{isDBSC ? 'DBSC + Browser Support:' : 'Browser Support:'}</strong> {isDBSC 
+              ? 'This feature combines Digital Bearer Session Cookie security with Conditional UI, requiring modern browsers with WebAuthn Conditional Mediation support (Chrome 108+, Safari 16+).'
+              : 'Conditional UI requires modern browsers with WebAuthn Conditional Mediation support (Chrome 108+, Safari 16+).'
+            }
           </Typography>
         </Box>
       </Paper>
     </Container>
+  );
+}
+
+export default function LoginConditionalUIPage() {
+  return (
+    <Suspense fallback={
+      <Container maxWidth="sm" sx={{ py: 4 }}>
+        <Paper elevation={3} sx={{ p: 4 }}>
+          <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 200 }}>
+            <CircularProgress />
+          </Box>
+        </Paper>
+      </Container>
+    }>
+      <LoginConditionalUIContent />
+    </Suspense>
   );
 }
