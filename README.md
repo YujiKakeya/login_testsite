@@ -1,99 +1,74 @@
 # Login Test Site
 
-A comprehensive authentication demonstration platform built with Next.js 15, showcasing various modern login methods including traditional passwords, WebAuthn passkeys, conditional UI mediation, and immediate login with DBSC (Device-Bound Session Credentials) support.
+An authentication test site where you can try Passwords, Passkeys, Conditional login, and Immediate login.  
+You can also test seamless Passkey generation, Device-bound Session Credentials, and Passkey deletion via SignalAPI.
 
-## Features
+## Warning
 
-### Authentication Methods
-- **ID/Password Registration & Login** - Traditional username/password authentication
-- **Passkey Registration & Login** - Modern WebAuthn-based passwordless authentication
-- **Conditional UI Login** - WebAuthn conditional UI mediation for seamless passkey selection
-- **Immediate Login** - Chrome's Immediate Mediation for instant sign-in
-- **Password Conditional Create** - Login with password and optionally create passkey
-- **DBSC Integration** - Device-bound session credentials for enhanced security
+- This login test site uses some configurations that are generally incorrect (for example, the HTTPOnly attribute of cookies is disabled). Therefore, never migrate this code as-is to a production environment.
 
-### Advanced Features
-- **Real-time Session Monitoring** - Live cookie status monitoring on homepage
-- **User Management** - Complete user listing and account deletion capabilities
-- **Password Change** - Secure password update functionality
-- **Session Configuration** - Flexible timeout settings via environment variables
-- **Demo Data Management** - Pre-configured demo users and placeholders
-- **Storage Management** - Initialize/reset storage functionality for demonstrations
+## Prerequisites (Server Side)
 
-### Security Features
-- **Session Management** - Configurable timeout (default: 30 seconds for demo)
-- **Cookie-based Authentication** - Client-accessible cookies for demonstration
-- **Account Management** - Password changes and account deletion
-- **WebAuthn Support** - Full native navigator.credentials API implementation
-- **DBSC Protocol** - Device-bound session credentials implementation
-
-### Technical Stack
-- **Next.js 15** with App Router and React 19
-- **TypeScript** with strict configuration
-- **Material-UI v7** for modern UI components and icons
-- **Tailwind CSS v4** for utility-first styling
-- **js-cookie** for client-side cookie management
-- **jsonwebtoken** for JWT token handling
-- **JSON File Storage** for persistent demo data (not production-ready)
-
-## Getting Started
-
-### Prerequisites
-- Node.js 18+ 
+- Node.js 18+
 - npm or yarn
+
+Or  
+
 - Docker (optional, for containerized deployment)
+
+## Prerequisites (Browser Side)
+
+- Google Chrome Canary (with the following chrome://flags enabled)
+  - Experimental Web Platform features
+    - Enabled
+  - Device Bound Session Credentials (Standard)
+    - Enable - Without Origin Trial Tokens
+  - Device Bound Session Credentials (Standard) Persistence
+    - Enabled
+  - Device Bound Session Credentials (Standard) Refresh Quota
+    - Disabled
+  - Improved password change service
+    - Enabled
+  - Mark all credential as leaked
+    - Enabled
+  - Enable immediate mediation for WebAuthn get requests
+    - Enabled
 
 ### Installation
 
-#### Option 1: Local Development
+#### Option 1: Local Execution
 
 1. Clone the repository
 2. Install dependencies:
+
 ```bash
 npm install
 ```
 
 3. Configure environment variables:
+
 ```bash
 cp .env.example .env.local
 ```
 
 4. Run the development server:
+
 ```bash
 npm run dev
 ```
 
 5. Open [http://localhost:3000](http://localhost:3000) in your browser
 
-#### Option 2: Docker Development
+#### Option 2: Docker Execution
 
 1. Clone the repository
 2. Run with Docker Compose:
-```bash
-# For production build
-docker-compose up app
 
-# For development with hot reload
-docker-compose --profile dev up dev
+```bash
+docker-compose up
 ```
 
 3. Open [http://localhost:3000](http://localhost:3000) in your browser
-
-#### Option 3: Docker Production
-
-1. Build the Docker image:
-```bash
-docker build -t login-testsite .
-```
-
-2. Run the container:
-```bash
-docker run -p 3000:3000 \
-  -e WEBAUTHN_RP_NAME="Login Test Site" \
-  -e WEBAUTHN_RP_ID="localhost" \
-  -e WEBAUTHN_ORIGIN="http://localhost:3000" \
-  login-testsite
-```
 
 ### Environment Configuration
 
@@ -122,74 +97,99 @@ DEMO_COMPANY_NAME="Demo Company"
 DEMO_SITE_DESCRIPTION="Demo site for various login methods"
 ```
 
-## Usage
-
-### Demo Flow
-1. **Register** an account using either ID/Password or Passkeys
-2. **Login** using various authentication methods
-3. **Access User Dashboard** to view session information
-4. **Manage Account** - change password or delete account
-5. **Initialize Storage** - reset all data to demo state (from User page)
-6. **Test Immediate Login** (requires Chrome Canary with flag enabled)
-
-### Immediate Mediation Setup
-For Immediate Login testing:
-1. Use Chrome Canary
-2. Enable flag: `chrome://flags/#web-authentication-immediate-get`
-3. Save passwords/passkeys in Chrome
-4. Test automatic login
-
 ## Project Structure
 
 ```
 src/
 ├── app/
 │   ├── api/                          # Backend API routes
-│   │   ├── login/                    # Password-based authentication
-│   │   ├── register/                 # User registration
-│   │   ├── webauthn/                 # WebAuthn endpoints
-│   │   │   ├── register/             # Passkey registration
-│   │   │   ├── authenticate/         # Passkey authentication
-│   │   │   └── config/               # WebAuthn configuration
-│   │   ├── dbsc/                     # DBSC protocol endpoints
 │   │   ├── change-password/          # Password change API
-│   │   ├── user/delete/              # User deletion API
-│   │   ├── users/                    # User listing API
-│   │   ├── storage/initialize/       # Storage initialization API
-│   │   └── session-config/           # Session configuration API
-│   ├── login/                        # Login pages
-│   │   ├── password/                 # Password login
-│   │   ├── passkey/                  # Passkey login
-│   │   ├── conditional_ui_login/     # Conditional UI mediation
-│   │   ├── immediate_login/          # Immediate mediation
-│   │   └── password_conditional_create/ # Password + conditional passkey creation
-│   ├── register/                     # Registration pages
-│   │   ├── password/                 # Password registration
-│   │   └── passkey/                  # Passkey registration
-│   ├── user/                         # Protected user dashboard
-│   ├── users/                        # User management page
+│   │   │   └── route.ts             # POST handler for password updates
+│   │   ├── dbsc/                     # DBSC protocol endpoints
+│   │   │   ├── refresh/route.ts     # DBSC session refresh
+│   │   │   └── registration/route.ts # DBSC token registration
+│   │   ├── login/                    # Password-based authentication
+│   │   │   └── route.ts             # POST handler for login
+│   │   ├── register/                 # User registration
+│   │   │   └── route.ts             # POST handler for registration
+│   │   ├── session-config/           # Session configuration API
+│   │   │   └── route.ts             # GET handler for session config
+│   │   ├── storage/                  # Storage management
+│   │   │   └── initialize/route.ts  # Storage initialization/reset
+│   │   ├── user/                     # User management
+│   │   │   └── delete/route.ts      # DELETE handler for user removal
+│   │   ├── users/                    # User listing
+│   │   │   └── route.ts             # GET handler for all users
+│   │   └── webauthn/                 # WebAuthn endpoints
+│   │       ├── authenticate/         # Passkey authentication
+│   │       │   ├── begin/route.ts   # Start authentication ceremony
+│   │       │   └── verify/route.ts  # Verify authentication response
+│   │       ├── config/               # WebAuthn configuration
+│   │       │   └── route.ts         # GET WebAuthn client config
+│   │       └── register/             # Passkey registration
+│   │           ├── begin/route.ts   # Start registration ceremony
+│   │           └── verify/route.ts  # Verify registration response
 │   ├── change-password/              # Password change page
-│   ├── ThemeWrapper.tsx             # Material-UI theme provider
-│   ├── layout.tsx                   # Root layout
-│   └── page.tsx                     # Homepage with navigation
+│   │   └── page.tsx                 # Change password form
+│   ├── components/                   # Reusable UI components
+│   │   ├── ThemeToggle.tsx          # Dark/light theme toggle
+│   │   └── common/                   # Common UI components
+│   │       ├── AuthCard.tsx         # Authentication card wrapper
+│   │       ├── FormContainer.tsx    # Form layout container
+│   │       ├── LoadingButton.tsx    # Button with loading state
+│   │       ├── MessageAlert.tsx     # Message/error display
+│   │       └── index.ts             # Component exports
+│   ├── contexts/                     # React contexts
+│   │   └── ThemeContext.tsx         # Theme state management
+│   ├── login/                        # Login pages
+│   │   ├── conditional_ui_login/     # Conditional UI mediation
+│   │   │   └── page.tsx             # Conditional login implementation
+│   │   ├── immediate_login/          # Immediate mediation
+│   │   │   └── page.tsx             # Immediate login (Chrome Canary)
+│   │   ├── passkey/                  # Passkey login
+│   │   │   └── page.tsx             # WebAuthn authentication
+│   │   ├── password/                 # Password login
+│   │   │   └── page.tsx             # Traditional login form
+│   │   └── password_conditional_create/ # Password + conditional passkey
+│   │       └── page.tsx             # Login with optional passkey creation
+│   ├── register/                     # Registration pages
+│   │   ├── passkey/                  # Passkey registration
+│   │   │   └── page.tsx             # WebAuthn registration
+│   │   └── password/                 # Password registration
+│   │       └── page.tsx             # Traditional registration form
+│   ├── user/                         # Protected user dashboard
+│   │   └── page.tsx                 # User profile and session info
+│   ├── users/                        # User management page
+│   │   └── page.tsx                 # User listing and management
+│   ├── ThemeWrapper.tsx             # Material-UI theme provider with timer
+│   ├── globals.css                  # Global styles
+│   ├── layout.tsx                   # Root layout with theme wrapper
+│   ├── page.tsx                     # Homepage with authentication menu
+│   └── theme.ts                     # Material-UI theme configuration
 ├── lib/
-│   ├── auth.ts                      # Password hashing utilities
-│   ├── storage.ts                   # JSON file-based user/session storage
-│   ├── webauthn-utils.ts            # WebAuthn helper functions
-│   ├── webauthn-config.ts           # WebAuthn configuration
+│   ├── hooks/                        # Custom React hooks
+│   │   └── use-api.ts               # API request hook
+│   ├── api-service.ts               # API service layer for client requests
+│   ├── api-utils.ts                 # API helper functions for server
+│   ├── auth.ts                      # Password hashing and authentication
+│   ├── constants.ts                 # Application constants and error messages
+│   ├── cookie-utils.ts              # Cookie management utilities
+│   ├── dbsc.ts                      # DBSC protocol implementation
+│   ├── dbsc-config.ts               # DBSC configuration and environment
+│   ├── demo-config.ts               # Demo data configuration
+│   ├── error-utils.ts               # Error handling utilities
+│   ├── form-utils.ts                # Form handling and validation
 │   ├── session-config.ts            # Session timeout configuration
 │   ├── session-utils.ts             # Session management utilities
-│   ├── dbsc.ts                      # DBSC protocol implementation
-│   ├── dbsc-config.ts               # DBSC configuration
-│   ├── demo-config.ts               # Demo data configuration
-│   ├── cookie-utils.ts              # Cookie management utilities
-│   ├── api-utils.ts                 # API helper functions
-│   ├── api-service.ts               # API service layer
-│   ├── form-utils.ts                # Form handling utilities
+│   ├── storage.ts                   # JSON file-based user/session storage
+│   ├── types.ts                     # TypeScript type definitions
 │   ├── validation-schemas.ts        # Input validation schemas
-│   ├── error-utils.ts               # Error handling utilities
-│   ├── constants.ts                 # Application constants
-│   └── types.ts                     # TypeScript type definitions
+│   ├── webauthn-config.ts           # WebAuthn configuration
+│   └── webauthn-utils.ts            # WebAuthn helper functions
+└── storage/                          # JSON data files (auto-generated)
+    ├── users.json                   # User account data
+    ├── sessions.json                # Active sessions
+    └── challenges.json              # WebAuthn challenges
 ```
 
 ## API Endpoints
@@ -235,15 +235,25 @@ src/
 ## Scripts
 
 ```bash
-npm run dev      # Start development server
-npm run build    # Build for production
-npm run start    # Build and start production server
-npm run lint     # Run ESLint
+# Development
+npm run dev              # Start development server
+
+# Production
+npm run build            # Build for production
+npm run start            # Start production server
+
+# Code Quality
+npm run lint             # Run ESLint
+
+# Testing
+npm run test             # Run all tests
+npm run test:unit        # Run unit tests only
+npm run test:integration # Run integration tests only
+npm run test:api         # Run API tests only
+npm run test:watch       # Run tests in watch mode
+npm run test:coverage    # Run tests with coverage report
+npm run test:ci          # Run tests for CI/CD
 ```
-
-## Contributing
-
-This is a demonstration project for authentication methods. See [CLAUDE.md](./CLAUDE.md) for detailed development guidelines and architecture notes.
 
 ## License
 
