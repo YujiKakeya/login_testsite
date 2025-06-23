@@ -5,7 +5,6 @@ import { webAuthnConfig } from './webauthn-config';
 
 export interface UserData {
   dbscToken: string | null;
-  userToken: string | null;
   publicKey: unknown;
   challenge: string | null;
   userid: string;
@@ -14,7 +13,6 @@ export interface UserData {
 
 export class DBSCUserData implements UserData {
   dbscToken: string | null;
-  userToken: string | null;
   publicKey: unknown;
   challenge: string | null;
   userid: string;
@@ -25,7 +23,6 @@ export class DBSCUserData implements UserData {
     this.password = password;
     this.dbscToken = dbscToken;
     this.challenge = challenge;
-    this.userToken = null;
     this.publicKey = null;
   }
 
@@ -35,14 +32,6 @@ export class DBSCUserData implements UserData {
 
   getChallenge() {
     return this.challenge;
-  }
-
-  setUserToken(userToken: string) {
-    this.userToken = userToken;
-  }
-
-  getUserToken() {
-    return this.userToken;
   }
 
   setPublicKey(publicKey: unknown) {
@@ -63,7 +52,7 @@ export function generateRandomValue(length: number = 8): string {
 
 export interface DBSCVerificationResult {
   success: boolean;
-  userData?: { userid: string; password: string; dbscToken: string | null; userToken: string | null; publicKey: unknown; challenge: string | null };
+  userData?: { userid: string; password: string; dbscToken: string | null; publicKey: unknown; challenge: string | null };
   error?: string;
 }
 
@@ -108,7 +97,7 @@ export function verifySessionJWT(
       };
 
       publicKey = crypto.createPublicKey(key);
-      storage.setDbscPublicKey(dbscToken, key);
+      storage.setDbscPublicKey(userData.userid, key);
     } else {
       // Use the public key stored in the user database (refresh)
       publicKey = crypto.createPublicKey(userData.publicKey as string);
@@ -130,7 +119,7 @@ export function verifySessionJWT(
   }
 }
 
-export function createDBSCResponse(_userData: { userid: string; password: string; dbscToken: string | null; userToken: string | null; publicKey: unknown; challenge: string | null }, dbscToken: string) {
+export function createDBSCResponse(_userData: { userid: string; password: string; dbscToken: string | null; publicKey: unknown; challenge: string | null }, dbscToken: string) {
   const COOKIE_MAX_AGE = getSessionTimeoutSeconds();
   const originUrl = new URL(webAuthnConfig.origin);
   const DOMAIN = originUrl.hostname;
@@ -177,9 +166,9 @@ export function handleDbscFlow(userId: string) {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { storage } = require('./storage');
   
-  // Save the DBSC data in storage
-  storage.setDbscToken(dbscToken, userId);
-  storage.setDbscChallenge(dbscToken, challenge);
+  // Save the DBSC data in storage  
+  storage.createDbscSession(userId, dbscToken);
+  storage.setDbscChallenge(userId, challenge);
 
   return {
     dbscToken,

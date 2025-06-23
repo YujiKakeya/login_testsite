@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
-import { verifySessionJWT, createDBSCResponse, generateRandomValue } from '@/lib/dbsc';
+import { verifySessionJWT, createDBSCResponse } from '@/lib/dbsc';
 import { storage } from '@/lib/storage';
 import { getSessionTimeoutSeconds } from '@/lib/session-config';
 import { webAuthnConfig } from '@/lib/webauthn-config';
@@ -32,9 +32,6 @@ export async function POST(request: NextRequest) {
 
     const userData = verificationResult.userData!;
 
-    // Generate user token
-    const userToken = generateRandomValue();
-    storage.setDbscUserToken(dbscToken, userToken);
 
     // Create session in storage like other login methods
     const sessionId = storage.createSession(userData.userid);

@@ -46,7 +46,10 @@ export async function POST(request: NextRequest) {
     const hashedPassword = hashPassword(password);
     storage.createUser({
       id,
-      password: hashedPassword,
+      password: {
+        hash: hashedPassword,
+        createdAt: Date.now()
+      },
     });
 
     return createSuccessResponse(

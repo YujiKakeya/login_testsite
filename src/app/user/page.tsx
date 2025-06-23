@@ -22,7 +22,7 @@ import {
   ListItemIcon,
   Chip
 } from '@mui/material';
-import { ArrowBack, Person, Error, DeleteForever, VpnKey, RestartAlt } from '@mui/icons-material';
+import { ArrowBack, Person, DeleteForever, VpnKey, RestartAlt } from '@mui/icons-material';
 import Link from 'next/link';
 import Cookies from 'js-cookie';
 import { signalUnknownCredentials } from '@/lib/webauthn-utils';
@@ -46,6 +46,9 @@ export default function UserPage() {
 
       if (cookieUser) {
         setUser({ id: cookieUser });
+      } else {
+        // Set default user when no authentication
+        setUser({ id: 'Guest' });
       }
 
       setLoading(false);
@@ -197,35 +200,39 @@ export default function UserPage() {
 
         {user ? (
           <Box>
-            <Card sx={{ mb: 3, bgcolor: 'success.light' }}>
+            <Card sx={{ mb: 3, bgcolor: user.id === 'Guest' ? 'info.light' : 'success.light' }}>
               <CardContent sx={{ textAlign: 'center' }}>
-                <Person sx={{ fontSize: 60, color: 'success.contrastText', mb: 2 }} />
-                <Typography variant="h5" color="success.contrastText">
+                <Person sx={{ fontSize: 60, color: user.id === 'Guest' ? 'info.contrastText' : 'success.contrastText', mb: 2 }} />
+                <Typography variant="h5" color={user.id === 'Guest' ? 'info.contrastText' : 'success.contrastText'}>
                   Hello {user.id}.
                 </Typography>
-                <Typography variant="body2" color="success.contrastText" sx={{ mt: 1 }}>
-                  You are successfully authenticated!
+                <Typography variant="body2" color={user.id === 'Guest' ? 'info.contrastText' : 'success.contrastText'} sx={{ mt: 1 }}>
+                  {user.id === 'Guest' ? 'Welcome to the user page!' : 'You are successfully authenticated!'}
                 </Typography>
               </CardContent>
             </Card>
 
-            <Alert severity="info" sx={{ mb: 3 }}>
-              <Typography variant="body2">
-                <strong>Session Info:</strong> Your session will expire after 30 seconds of inactivity.
-                The authorized_user cookie is automatically managed for security.
-              </Typography>
-            </Alert>
+            {user.id !== 'Guest' && (
+              <Alert severity="info" sx={{ mb: 3 }}>
+                <Typography variant="body2">
+                  <strong>Session Info:</strong> Your session will expire after 30 seconds of inactivity.
+                  The authorized_user cookie is automatically managed for security.
+                </Typography>
+              </Alert>
+            )}
 
-            <Box sx={{ display: 'flex', gap: 2, mt: 2 }}>
-              <Button
-                variant="outlined"
-                color="primary"
-                fullWidth
-                onClick={handleLogout}
-              >
-                Logout
-              </Button>
-            </Box>
+            {user.id !== 'Guest' && (
+              <Box sx={{ display: 'flex', gap: 2, mt: 2 }}>
+                <Button
+                  variant="outlined"
+                  color="primary"
+                  fullWidth
+                  onClick={handleLogout}
+                >
+                  Logout
+                </Button>
+              </Box>
+            )}
 
             <Divider sx={{ my: 3 }} />
 
@@ -256,48 +263,7 @@ export default function UserPage() {
               </Button>
             </Box>
           </Box>
-        ) : (
-          <Box>
-            <Card sx={{ mb: 3, bgcolor: 'error.light' }}>
-              <CardContent sx={{ textAlign: 'center' }}>
-                <Error sx={{ fontSize: 60, color: 'error.contrastText', mb: 2 }} />
-                <Typography variant="h5" color="error.contrastText">
-                  Authentication Required
-                </Typography>
-                <Typography variant="body2" color="error.contrastText" sx={{ mt: 1 }}>
-                  Please login to access this page
-                </Typography>
-              </CardContent>
-            </Card>
-
-            <Box sx={{ display: 'flex', gap: 2, flexDirection: 'column' }}>
-              <Button
-                component={Link}
-                href="/login"
-                variant="contained"
-                fullWidth
-              >
-                Go to Login
-              </Button>
-              <Button
-                component={Link}
-                href="/register/password"
-                variant="outlined"
-                fullWidth
-              >
-                Register with Password
-              </Button>
-              <Button
-                component={Link}
-                href="/register/passkey"
-                variant="outlined"
-                fullWidth
-              >
-                Register with Passkey
-              </Button>
-            </Box>
-          </Box>
-        )}
+        ) : null}
 
         {/* Initialize Storage Dialog */}
         <Dialog

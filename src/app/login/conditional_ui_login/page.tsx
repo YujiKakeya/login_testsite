@@ -41,7 +41,7 @@ function LoginConditionalUIContent() {
       ? createSuccessMessage(text, ROUTES.HOME, 2000)
       : { type: 'success' as const, text };
     setMessage(successMessage);
-  }, [isDBSC]);
+  }, []);
 
   const checkConditionalUISupport = useCallback(async () => {
     try {

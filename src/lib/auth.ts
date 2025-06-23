@@ -33,9 +33,9 @@ export function authenticateUser(id: string, password: string): AuthResult {
   }
 
   // Verify password
-  if (!verifyPassword(password, user.password)) {
+  if (!verifyPassword(password, user.password.hash)) {
     return { success: false, error: ERROR_MESSAGES.INVALID_CREDENTIALS };
   }
 
-  return { success: true, user: { id, password: user.password } };
+  return { success: true, user: { id, password: user.password.hash } };
 }

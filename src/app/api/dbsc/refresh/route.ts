@@ -59,9 +59,6 @@ export async function POST(request: NextRequest) {
 
       const userData = verificationResult.userData!;
 
-      // Generate new user token
-      const userToken = generateRandomValue();
-      storage.setDbscUserToken(dbscToken, userToken);
 
       // Create DBSC response
       const responsePayload = createDBSCResponse(userData, dbscToken);

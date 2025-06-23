@@ -10,7 +10,11 @@ import path from 'path';
 
 export interface User {
   id: string;
-  password?: string;
+  createdAt: number;
+  password?: {
+    hash: string;
+    createdAt: number;
+  };
   passkey?: {
     credentialID: string;
     credentialPublicKey: ArrayBuffer;
@@ -18,12 +22,13 @@ export interface User {
     credentialDeviceType: string;
     credentialBackedUp: boolean;
     transports?: string[];
+    createdAt: number;
   }[];
-  // DBSC-related fields
-  dbscToken?: string | null;
-  userToken?: string | null;
-  publicKey?: unknown;
-  challenge?: string | null;
+  dbsc?: {
+    token: string;
+    publicKey: unknown;
+    createdAt: number;
+  };
 }
 
 export interface Session {
@@ -38,7 +43,6 @@ const STORAGE_DIR = path.join(process.cwd(), 'storage');
 const USERS_FILE = path.join(STORAGE_DIR, 'users.json');
 const SESSIONS_FILE = path.join(STORAGE_DIR, 'sessions.json');
 const CHALLENGES_FILE = path.join(STORAGE_DIR, 'challenges.json');
-const DBSC_TOKENS_FILE = path.join(STORAGE_DIR, 'dbsc-tokens.json');
 
 // Ensure storage directory exists
 if (!fs.existsSync(STORAGE_DIR)) {
@@ -79,7 +83,6 @@ function objectToMap<T>(obj: Record<string, T>): Map<string, T> {
 const users = objectToMap<User>(readJsonFile(USERS_FILE, {} as Record<string, User>));
 const sessions = objectToMap<Session>(readJsonFile(SESSIONS_FILE, {} as Record<string, Session>));
 const challenges = objectToMap<{ challenge: string; timestamp: number }>(readJsonFile(CHALLENGES_FILE, {} as Record<string, { challenge: string; timestamp: number }>));
-const dbscTokens = objectToMap<{ userId: string; timestamp: number }>(readJsonFile(DBSC_TOKENS_FILE, {} as Record<string, { userId: string; timestamp: number }>));
 
 // Save functions
 function saveUsers(): void {
@@ -94,9 +97,6 @@ function saveChallenges(): void {
   writeJsonFile(CHALLENGES_FILE, mapToObject(challenges));
 }
 
-function saveDbscTokens(): void {
-  writeJsonFile(DBSC_TOKENS_FILE, mapToObject(dbscTokens));
-}
 
 export const storage = {
   // User management
@@ -108,8 +108,12 @@ export const storage = {
     return Array.from(users.values());
   },
 
-  createUser: (user: User): void => {
-    users.set(user.id, user);
+  createUser: (user: Omit<User, 'createdAt'>): void => {
+    const userWithTimestamp: User = {
+      ...user,
+      createdAt: Date.now()
+    };
+    users.set(user.id, userWithTimestamp);
     saveUsers();
   },
 
@@ -196,124 +200,86 @@ export const storage = {
   },
 
   // DBSC token management
-  setDbscToken: (dbscToken: string, userId: string): void => {
-    dbscTokens.set(dbscToken, { userId, timestamp: Date.now() });
-    saveDbscTokens();
-    // Also update the user object with DBSC fields
+  createDbscSession: (userId: string, dbscToken: string): void => {
     const user = users.get(userId);
     if (user) {
-      user.dbscToken = dbscToken;
+      user.dbsc = {
+        token: dbscToken,
+        publicKey: null,
+        createdAt: Date.now()
+      };
       saveUsers();
     }
   },
 
-  getDbscToken: (dbscToken: string): string | undefined => {
-    const entry = dbscTokens.get(dbscToken);
-    if (entry && Date.now() - entry.timestamp < getDbscTokenTimeoutMs()) {
-      return entry.userId;
+  getUserByDbscToken: (dbscToken: string): User | undefined => {
+    for (const user of users.values()) {
+      if (user.dbsc?.token === dbscToken && 
+          Date.now() - user.dbsc.createdAt < getDbscTokenTimeoutMs()) {
+        return user;
+      }
     }
-    // Clean up expired token
+    return undefined;
+  },
+
+  removeDbscSession: (userId: string): void => {
+    const user = users.get(userId);
+    if (user) {
+      user.dbsc = undefined;
+      saveUsers();
+    }
+  },
+
+  // DBSC challenge management (using existing challenges Map)
+  setDbscChallenge: (userId: string, challenge: string): void => {
+    challenges.set(`dbsc:${userId}`, { challenge, timestamp: Date.now() });
+    saveChallenges();
+  },
+
+  getDbscChallenge: (userId: string): string | undefined => {
+    const entry = challenges.get(`dbsc:${userId}`);
+    if (entry && Date.now() - entry.timestamp < 300000) { // 5 minutes
+      return entry.challenge;
+    }
     if (entry) {
-      storage.removeDbscToken(dbscToken);
+      challenges.delete(`dbsc:${userId}`);
+      saveChallenges();
     }
     return undefined;
   },
 
-  removeDbscToken: (dbscToken: string): void => {
-    const entry = dbscTokens.get(dbscToken);
-    if (entry) {
-      dbscTokens.delete(dbscToken);
-      saveDbscTokens();
-      // Clear DBSC fields from user object
-      const user = users.get(entry.userId);
-      if (user) {
-        user.dbscToken = null;
-        user.userToken = null;
-        user.challenge = null;
-        user.publicKey = null;
-        saveUsers();
-      }
-    }
+  clearDbscChallenge: (userId: string): void => {
+    challenges.delete(`dbsc:${userId}`);
+    saveChallenges();
   },
 
-  // DBSC challenge management
-  setDbscChallenge: (dbscToken: string, challenge: string): void => {
-    const userId = storage.getDbscToken(dbscToken);
-    if (userId) {
-      const user = users.get(userId);
-      if (user) {
-        user.challenge = challenge;
-        saveUsers();
-      }
-    }
-  },
-
-  getDbscChallenge: (dbscToken: string): string | undefined => {
-    const userId = storage.getDbscToken(dbscToken);
-    if (userId) {
-      const user = users.get(userId);
-      return user?.challenge || undefined;
-    }
-    return undefined;
-  },
-
-  // DBSC user token management
-  setDbscUserToken: (dbscToken: string, userToken: string): void => {
-    const userId = storage.getDbscToken(dbscToken);
-    if (userId) {
-      const user = users.get(userId);
-      if (user) {
-        user.userToken = userToken;
-        saveUsers();
-      }
-    }
-  },
-
-  getDbscUserToken: (dbscToken: string): string | undefined => {
-    const userId = storage.getDbscToken(dbscToken);
-    if (userId) {
-      const user = users.get(userId);
-      return user?.userToken || undefined;
-    }
-    return undefined;
-  },
 
   // DBSC public key management
-  setDbscPublicKey: (dbscToken: string, publicKey: unknown): void => {
-    const userId = storage.getDbscToken(dbscToken);
-    if (userId) {
-      const user = users.get(userId);
-      if (user) {
-        user.publicKey = publicKey;
-        saveUsers();
-      }
+  setDbscPublicKey: (userId: string, publicKey: unknown): void => {
+    const user = users.get(userId);
+    if (user?.dbsc) {
+      user.dbsc.publicKey = publicKey;
+      saveUsers();
     }
   },
 
-  getDbscPublicKey: (dbscToken: string): unknown => {
-    const userId = storage.getDbscToken(dbscToken);
-    if (userId) {
-      const user = users.get(userId);
-      return user?.publicKey || null;
-    }
-    return null;
+  getDbscPublicKey: (userId: string): unknown => {
+    const user = users.get(userId);
+    return user?.dbsc?.publicKey || null;
   },
 
   // Get DBSC user data (similar to dbscDatabase[token])
-  getDbscUserData: (dbscToken: string): { userid: string; password: string; dbscToken: string | null; userToken: string | null; publicKey: unknown; challenge: string | null } | undefined => {
-    const userId = storage.getDbscToken(dbscToken);
-    if (userId) {
-      const user = users.get(userId);
-      if (user && user.password) {
-        return {
-          userid: userId,
-          password: user.password,
-          dbscToken: user.dbscToken || null,
-          userToken: user.userToken || null,
-          publicKey: user.publicKey || null,
-          challenge: user.challenge || null
-        };
-      }
+  getDbscUserData: (dbscToken: string): { userid: string; password: string; dbscToken: string | null; publicKey: unknown; challenge: string | null } | undefined => {
+    const user = storage.getUserByDbscToken(dbscToken);
+    if (user && user.password) {
+      const challenge = storage.getDbscChallenge(user.id);
+      return {
+        userid: user.id,
+        password: user.password.hash,
+        dbscToken: user.dbsc?.token || null,
+        publicKey: user.dbsc?.publicKey || null,
+        challenge: challenge || null
+      };
     }
     return undefined;
   },
@@ -324,18 +290,19 @@ export const storage = {
     users.clear();
     sessions.clear();
     challenges.clear();
-    dbscTokens.clear();
     
     // Save empty data to files
     saveUsers();
     saveSessions();
     saveChallenges();
-    saveDbscTokens();
     
     // Re-initialize with default demo user
     storage.createUser({
       id: demoConfig.defaultUser.id,
-      password: hashPassword(demoConfig.defaultUser.password)
+      password: {
+        hash: hashPassword(demoConfig.defaultUser.password),
+        createdAt: Date.now()
+      }
     });
   },
 };
@@ -352,6 +319,9 @@ function generateSessionId(): string {
 if (!storage.getUser(demoConfig.defaultUser.id)) {
   storage.createUser({
     id: demoConfig.defaultUser.id,
-    password: hashPassword(demoConfig.defaultUser.password)
+    password: {
+      hash: hashPassword(demoConfig.defaultUser.password),
+      createdAt: Date.now()
+    }
   });
 }

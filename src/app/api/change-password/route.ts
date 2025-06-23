@@ -49,7 +49,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Verify current password
-    if (!verifyPassword(currentPassword, user.password)) {
+    if (!verifyPassword(currentPassword, user.password.hash)) {
       return createErrorResponse(
         'Current password is incorrect',
         HTTP_STATUS.BAD_REQUEST
@@ -58,7 +58,10 @@ export async function POST(request: NextRequest) {
 
     // Update password
     storage.updateUser(username, {
-      password: hashPassword(newPassword)
+      password: {
+        hash: hashPassword(newPassword),
+        createdAt: Date.now()
+      }
     })
 
     return createSuccessResponse(

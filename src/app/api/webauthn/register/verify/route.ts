@@ -55,6 +55,7 @@ export async function POST(request: NextRequest) {
       credentialDeviceType: 'singleDevice',
       credentialBackedUp: false,
       transports: ['hybrid', 'usb', 'ble', 'nfc', 'internal'],
+      createdAt: Date.now(),
     };
 
     // Check if user already exists
