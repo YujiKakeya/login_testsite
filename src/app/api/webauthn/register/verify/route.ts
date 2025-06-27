@@ -24,7 +24,7 @@ export async function POST(request: NextRequest) {
 
     // Basic verification of the attestation response
     const { response } = attestationResponse;
-    
+
     // Verify challenge, origin, and type
     if (!verifyChallenge(response.clientDataJSON, expectedChallenge)) {
       return NextResponse.json(

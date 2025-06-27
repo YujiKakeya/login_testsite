@@ -29,8 +29,6 @@ Passwords、Passkeys、Conditional login、Immediate loginを試すことがで�
     - Disabled
   - Improved password change service
     - Enabled
-  - Mark all credential as leaked
-    - Enabled
   - Enable immediate mediation for WebAuthn get requests
     - Enabled
 

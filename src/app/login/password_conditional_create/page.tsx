@@ -30,6 +30,7 @@ import { useFormState, useApiSubmission, validateForm, validators } from '@/lib/
 import { API_ENDPOINTS, ROUTES } from '@/lib/constants';
 import { demoConfig } from '@/lib/demo-config';
 import { AuthCard } from '@/app/components/common';
+import { processWebAuthnCredential, processWebAuthnOptions } from '@/lib/webauthn-utils';
 import type { LoginFormData } from '@/lib/types';
 
 function LoginPasswordConditionalCreateContent() {
@@ -97,43 +98,8 @@ function LoginPasswordConditionalCreateContent() {
 
       const options = await optionsResponse.json();
       
-      // Convert Buffer objects to ArrayBuffer for WebAuthn API
-      const bufferToArrayBuffer = (buffer: any): ArrayBuffer => {
-        if (buffer instanceof ArrayBuffer) {
-          return buffer;
-        }
-        if (buffer && typeof buffer === 'object' && buffer.type === 'Buffer' && Array.isArray(buffer.data)) {
-          // Convert Buffer object from server to ArrayBuffer
-          return new Uint8Array(buffer.data).buffer;
-        }
-        if (typeof buffer === 'string') {
-          // Handle base64url string
-          const base64 = buffer.replace(/-/g, '+').replace(/_/g, '/');
-          const padding = base64.length % 4;
-          const paddedBase64 = base64 + '='.repeat(padding ? 4 - padding : 0);
-          const binary = atob(paddedBase64);
-          const arrayBuffer = new ArrayBuffer(binary.length);
-          const view = new Uint8Array(arrayBuffer);
-          for (let i = 0; i < binary.length; i++) {
-            view[i] = binary.charCodeAt(i);
-          }
-          return arrayBuffer;
-        }
-        throw new Error('Unsupported buffer type');
-      };
-
-      const publicKeyOptions = {
-        ...options,
-        challenge: bufferToArrayBuffer(options.challenge),
-        user: {
-          ...options.user,
-          id: bufferToArrayBuffer(options.user.id)
-        },
-        excludeCredentials: options.excludeCredentials?.map((cred: any) => ({
-          ...cred,
-          id: bufferToArrayBuffer(cred.id)
-        })) || []
-      };
+      // Process WebAuthn options using shared utility
+      const publicKeyOptions = processWebAuthnOptions(options);
       
       setConditionalCreateStep('creating');
       setConditionalCreateMessage('Creating passkey with Conditional Create...');
@@ -145,6 +111,9 @@ function LoginPasswordConditionalCreateContent() {
       });
 
       if (credential) {
+        // Process credential using shared utility
+        const attestationResponse = processWebAuthnCredential(credential);
+        
         // Verify the credential
         const verifyResponse = await fetch('/api/webauthn/register/verify', {
           method: 'POST',
@@ -153,7 +122,7 @@ function LoginPasswordConditionalCreateContent() {
           },
           body: JSON.stringify({
             userId,
-            attestationResponse: credential,
+            attestationResponse,
           }),
         });
 

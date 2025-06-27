@@ -134,3 +134,54 @@ export async function signalUnknownCredentials(credentialIds: string[], rpId: st
     }
   }
 }
+
+// WebAuthn credential processing utilities
+export function processWebAuthnCredential(credential: PublicKeyCredential) {
+  const response = credential.response as AuthenticatorAttestationResponse;
+  return {
+    id: credential.id,
+    rawId: Array.from(new Uint8Array(credential.rawId)),
+    response: {
+      clientDataJSON: Array.from(new Uint8Array(response.clientDataJSON)),
+      attestationObject: Array.from(new Uint8Array(response.attestationObject)),
+    },
+    type: credential.type,
+  };
+}
+
+export function processWebAuthnOptions(options: any) {
+  const bufferToArrayBuffer = (buffer: any): ArrayBuffer => {
+    if (buffer instanceof ArrayBuffer) {
+      return buffer;
+    }
+    if (buffer && typeof buffer === 'object' && buffer.type === 'Buffer' && Array.isArray(buffer.data)) {
+      return new Uint8Array(buffer.data).buffer;
+    }
+    if (typeof buffer === 'string') {
+      const base64 = buffer.replace(/-/g, '+').replace(/_/g, '/');
+      const padding = base64.length % 4;
+      const paddedBase64 = base64 + '='.repeat(padding ? 4 - padding : 0);
+      const binary = atob(paddedBase64);
+      const arrayBuffer = new ArrayBuffer(binary.length);
+      const view = new Uint8Array(arrayBuffer);
+      for (let i = 0; i < binary.length; i++) {
+        view[i] = binary.charCodeAt(i);
+      }
+      return arrayBuffer;
+    }
+    throw new Error('Unsupported buffer type');
+  };
+
+  return {
+    ...options,
+    challenge: bufferToArrayBuffer(options.challenge),
+    user: {
+      ...options.user,
+      id: bufferToArrayBuffer(options.user.id)
+    },
+    excludeCredentials: options.excludeCredentials?.map((cred: any) => ({
+      ...cred,
+      id: bufferToArrayBuffer(cred.id)
+    })) || []
+  };
+}
