@@ -231,8 +231,8 @@ export const storage = {
   },
 
   // DBSC challenge management (using existing challenges Map)
-  setDbscChallenge: (userId: string, challenge: string): void => {
-    challenges.set(`dbsc:${userId}`, { challenge, timestamp: Date.now() });
+  setDbscChallenge: (dbscToken: string, challenge: string): void => {
+    challenges.set(`dbsc:${dbscToken}`, { challenge, timestamp: Date.now() });
     saveChallenges();
   },
 
@@ -269,13 +269,12 @@ export const storage = {
   },
 
   // Get DBSC user data (similar to dbscDatabase[token])
-  getDbscUserData: (dbscToken: string): { userid: string; password: string; dbscToken: string | null; publicKey: unknown; challenge: string | null } | undefined => {
+  getDbscUserData: (dbscToken: string): { userid: string; dbscToken: string | null; publicKey: unknown; challenge: string | null } | undefined => {
     const user = storage.getUserByDbscToken(dbscToken);
-    if (user && user.password) {
-      const challenge = storage.getDbscChallenge(user.id);
+    if (user) {
+      const challenge = storage.getDbscChallenge(dbscToken);
       return {
         userid: user.id,
-        password: user.password.hash,
         dbscToken: user.dbsc?.token || null,
         publicKey: user.dbsc?.publicKey || null,
         challenge: challenge || null

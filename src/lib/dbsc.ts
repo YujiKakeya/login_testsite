@@ -168,7 +168,7 @@ export function handleDbscFlow(userId: string) {
   
   // Save the DBSC data in storage  
   storage.createDbscSession(userId, dbscToken);
-  storage.setDbscChallenge(userId, challenge);
+  storage.setDbscChallenge(dbscToken, challenge);
 
   return {
     dbscToken,

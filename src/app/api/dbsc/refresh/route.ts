@@ -20,6 +20,7 @@ export async function POST(request: NextRequest) {
     if (!sessionResponseJWT) {
       // No JWT provided - send new challenge
       const userData = storage.getDbscUserData(dbscToken);
+
       if (!userData) {
         console.error('[DBSC] UserData not found for dbsc token - terminating session');
         // According to DBSC spec, return continue: false to terminate the session
