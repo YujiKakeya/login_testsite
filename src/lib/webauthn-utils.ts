@@ -103,23 +103,26 @@ export function verifyType(clientDataJSON: number[], expectedType: string): bool
 // Client-side WebAuthn utilities
 export async function signalUnknownCredential(credentialId: string, rpId?: string): Promise<void> {
   try {
-    if ((PublicKeyCredential as any).signalUnknownCredential) {
-      let effectiveRpId = rpId;
-      
-      // If rpId not provided, get it from WebAuthn config
-      if (!effectiveRpId) {
-        const configResponse = await fetch('/api/webauthn/config');
-        if (configResponse.ok) {
-          const config = await configResponse.json();
-          effectiveRpId = config.rpID;
+    if ('PublicKeyCredential' in window && 'getClientCapabilities' in PublicKeyCredential) {
+      const capabilities = await (PublicKeyCredential as any).getClientCapabilities();
+      if (capabilities.signalUnknownCredential) {
+        let effectiveRpId = rpId;
+        
+        // If rpId not provided, get it from WebAuthn config
+        if (!effectiveRpId) {
+          const configResponse = await fetch('/api/webauthn/config');
+          if (configResponse.ok) {
+            const config = await configResponse.json();
+            effectiveRpId = config.rpID;
+          }
         }
-      }
 
-      if (effectiveRpId) {
-        await (PublicKeyCredential as any).signalUnknownCredential({
-          rpId: effectiveRpId,
-          credentialId
-        });
+        if (effectiveRpId) {
+          await (PublicKeyCredential as any).signalUnknownCredential({
+            rpId: effectiveRpId,
+            credentialId
+          });
+        }
       }
     }
   } catch (error) {
@@ -128,10 +131,17 @@ export async function signalUnknownCredential(credentialId: string, rpId?: strin
 }
 
 export async function signalUnknownCredentials(credentialIds: string[], rpId: string): Promise<void> {
-  if ((PublicKeyCredential as any).signalUnknownCredential) {
-    for (const credentialId of credentialIds) {
-      await signalUnknownCredential(credentialId, rpId);
+  try {
+    if ('PublicKeyCredential' in window && 'getClientCapabilities' in PublicKeyCredential) {
+      const capabilities = await (PublicKeyCredential as any).getClientCapabilities();
+      if (capabilities.signalUnknownCredential) {
+        for (const credentialId of credentialIds) {
+          await signalUnknownCredential(credentialId, rpId);
+        }
+      }
     }
+  } catch (error) {
+    console.warn('Failed to signal unknown credentials:', error);
   }
 }
 

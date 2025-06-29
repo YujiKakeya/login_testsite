@@ -1,22 +1,10 @@
-import { NextRequest } from 'next/server';
 import { storage } from '@/lib/storage';
-import { createErrorResponse, createSuccessResponse, handleApiError } from '@/lib/api-utils';
-import { ERROR_MESSAGES, HTTP_STATUS } from '@/lib/constants';
+import { createSuccessResponse, handleApiError } from '@/lib/api-utils';
 
-export async function GET(request: NextRequest) {
+export async function GET() {
   try {
-    // Require authentication to view user list
-    const sessionId = request.cookies.get('session_id')?.value;
-    
-    if (!sessionId) {
-      return createErrorResponse(ERROR_MESSAGES.AUTH_REQUIRED, HTTP_STATUS.UNAUTHORIZED);
-    }
+    // No authentication required for this endpoint
 
-    // Verify session
-    const session = storage.getSession(sessionId);
-    if (!session) {
-      return createErrorResponse('Invalid or expired session', HTTP_STATUS.UNAUTHORIZED);
-    }
 
     const allUsers = storage.getAllUsers();
     const allSessions = storage.getSessions();
