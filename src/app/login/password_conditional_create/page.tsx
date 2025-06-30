@@ -134,9 +134,7 @@ function LoginPasswordConditionalCreateContent() {
         }
       }
 
-    } catch (error: any) {
-      console.log('Conditional Create failed or was cancelled:', error);
-      
+    } catch (error: any) {      
       // Check for specific error types
       if (error.name === 'InvalidStateError') {
         setConditionalCreateMessage('Passkey already exists for this account.');

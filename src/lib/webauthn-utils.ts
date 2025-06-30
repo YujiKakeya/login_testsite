@@ -195,3 +195,47 @@ export function processWebAuthnOptions(options: any) {
     })) || []
   };
 }
+
+// Signature verification using SimpleWebAuthn
+import { verifyAuthenticationResponse } from '@simplewebauthn/server';
+
+interface StoredPasskey {
+  credentialID: string;
+  credentialPublicKey: ArrayBuffer;
+  counter: number;
+  credentialDeviceType: string;
+  credentialBackedUp: boolean;
+  transports?: string[];
+}
+
+export async function verifyAuthenticatorSignature(
+  authenticationResponse: any,
+  storedPasskey: StoredPasskey,
+  expectedChallenge: string,
+  expectedOrigin: string,
+  expectedRPID: string
+): Promise<{ verified: boolean; newCounter?: number }> {
+  try {
+    const verification = await verifyAuthenticationResponse({
+      response: authenticationResponse,
+      expectedChallenge,
+      expectedOrigin,
+      expectedRPID,
+      credential: {
+        id: storedPasskey.credentialID,
+        publicKey: new Uint8Array(storedPasskey.credentialPublicKey),
+        counter: storedPasskey.counter,
+        transports: storedPasskey.transports as any
+      },
+      requireUserVerification: false // Keep existing behavior
+    });
+
+    return {
+      verified: verification.verified,
+      newCounter: verification.authenticationInfo?.newCounter
+    };
+  } catch (error) {
+    console.error('Signature verification error:', error);
+    return { verified: false };
+  }
+}

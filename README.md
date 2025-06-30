@@ -79,7 +79,7 @@ WEBAUTHN_RP_ID="localhost"
 WEBAUTHN_ORIGIN="http://localhost:3000"
 
 # Session Configuration
-SESSION_TIMEOUT_MS=30000  # 30 seconds in milliseconds
+SESSION_TIMEOUT_SECONDS=30  # 30 seconds
 
 # DBSC Token Configuration
 DBSC_TOKEN_TIMEOUT_SECONDS=30

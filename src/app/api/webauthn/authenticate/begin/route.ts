@@ -2,17 +2,28 @@ import { NextRequest, NextResponse } from 'next/server';
 import { storage } from '@/lib/storage';
 import { generateRandomChallenge, createCredentialRequestOptions } from '@/lib/webauthn-utils';
 import { webAuthnConfig } from '@/lib/webauthn-config';
+import { logger, createRequestContext, addUserContext } from '@/lib/logger';
 
 export async function POST(request: NextRequest) {
+  const context = createRequestContext(request);
+  logger.webauthn.info('WebAuthn authentication begin request initiated', context);
+
   try {
     const { userId, immediate, conditional } = await request.json();
 
     if (!userId) {
+      logger.webauthn.error('User ID is required', context);
       return NextResponse.json(
         { error: 'User ID is required' },
         { status: 400 }
       );
     }
+
+    const userContext = addUserContext(context, userId);
+    logger.webauthn.debug('Authentication begin request processed', userContext, {
+      immediate: !!immediate,
+      conditional: !!conditional
+    });
 
     // For immediate mediation, allow without specific user validation
     if (immediate) {
